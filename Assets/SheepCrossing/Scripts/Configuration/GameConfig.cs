@@ -20,6 +20,12 @@ namespace SheepCrossing.Configuration
         [Range(0f, 1f)] public float vehiclePedestrianYieldProbability = 0.5f;
         [Min(0.1f)] public float vehicleFollowingTimeHeadway = 1.5f;
 
+        [Header("Participant dimensions (real-world reference)")]
+        [Min(0.1f)] public float referenceLaneWidthMeters = 3f;
+        [Range(0.1f, 1f)] public float vehicleWidthLaneRatio = 0.60f;
+        [Min(0.1f)] public float vehicleLengthWidthRatio = 2f;
+        [Min(0.1f)] public float pedestrianSizeMeters = 0.60f;
+
         [Header("Presentation")]
         [Range(0.5f, 0.9f)] public float gameViewportWidthRatio = 0.70f;
     }
