@@ -15,12 +15,12 @@ MonoBehaviour:
   gameDurationRealSeconds: 60
   gameTimeScale: 3
   simulationStepSeconds: 0.05
-  vehicleSheepSpeed: 3.2
-  pedestrianSheepSpeed: 1.25
-  vehicleSheepAcceleration: 5
-  pedestrianSheepAcceleration: 2
-  minimumFollowingGap: 0.55
-  vehicleDeceleration: 3
+  vehicleSheepSpeed: 21.6
+  pedestrianSheepSpeed: 8.44
+  vehicleSheepAcceleration: 28.125
+  pedestrianSheepAcceleration: 11.25
+  minimumFollowingGap: 1.03
+  vehicleDeceleration: 16.875
   vehiclePedestrianYieldProbability: 0.5
   pedestrianVehicleVisibilityDistanceMeters: 5
   vehicleFollowingTimeHeadway: 1.5
