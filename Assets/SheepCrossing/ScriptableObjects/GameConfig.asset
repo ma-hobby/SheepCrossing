@@ -20,4 +20,7 @@ MonoBehaviour:
   vehicleSheepAcceleration: 5
   pedestrianSheepAcceleration: 2
   minimumFollowingGap: 0.55
+  vehicleDeceleration: 3
+  vehiclePedestrianYieldProbability: 0.5
+  vehicleFollowingTimeHeadway: 1.5
   gameViewportWidthRatio: 0.7
