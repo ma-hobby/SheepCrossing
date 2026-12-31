@@ -18,6 +18,8 @@ namespace SheepCrossing.Editor
         private static Sprite squareSprite;
         private static Sprite circleSprite;
         private static Sprite backgroundSprite;
+        private static Sprite pedestrianStopSprite;
+        private static Sprite pedestrianWalkSprite;
 
         [MenuItem("Sheep Crossing/Phase 2/Generate Main Scene")]
         public static void GenerateMainScene()
@@ -49,6 +51,8 @@ namespace SheepCrossing.Editor
             squareSprite = LoadOrCreateSprite("Square.png", false);
             circleSprite = LoadOrCreateSprite("Circle.png", true);
             CreatePlaceholderArt();
+            pedestrianStopSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + "/PedestrianStopIcon.png");
+            pedestrianWalkSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + "/PedestrianWalkIcon.png");
             backgroundSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
                 SpriteFolder + "/BackgroundPlaceholder.png");
 
@@ -334,33 +338,41 @@ namespace SheepCrossing.Editor
         private static void CreateVehicleSignal(Transform parent, string name, Vector2 position)
         {
             GameObject group = Child(parent, name);
+            // Japanese-style horizontal three-aspect vehicle signal.
             AddRect(group.transform, "Housing", new Vector3(position.x, position.y, -0.4f),
-                new Vector2(0.78f, 0.34f), Hex("#202426"), 20);
+                new Vector2(0.94f, 0.40f), Hex("#171C20"), 20);
+            AddRect(group.transform, "Visor", new Vector3(position.x, position.y + 0.155f, -0.43f),
+                new Vector2(0.90f, 0.045f), Hex("#30383D"), 21);
 
-            float[] x = { -0.22f, 0f, 0.22f };
-            Color[] colors = { new Color(1f, 0.12f, 0.10f) * 0.20f,
-                               new Color(1f, 0.72f, 0.08f) * 0.20f,
-                               new Color(0.10f, 0.95f, 0.25f) * 0.20f };
+            float[] x = { -0.29f, 0f, 0.29f };
             string[] labels = { "Lamp_Red", "Lamp_Yellow", "Lamp_Green" };
             for (int i = 0; i < 3; i++)
             {
+                AddSprite(group.transform, "Socket_" + labels[i], circleSprite,
+                    new Vector3(position.x + x[i], position.y, -0.46f),
+                    new Vector2(0.29f, 0.29f), Hex("#080B0D"), 22);
+                Color tint = i == 0 ? new Color(1f, 0.12f, 0.10f) :
+                    i == 1 ? new Color(1f, 0.72f, 0.08f) : new Color(0.10f, 0.95f, 0.25f);
                 AddSprite(group.transform, labels[i], circleSprite,
                     new Vector3(position.x + x[i], position.y, -0.5f),
-                    new Vector2(0.20f, 0.20f), colors[i], 21);
+                    new Vector2(0.22f, 0.22f), tint * 0.20f, 23);
             }
         }
 
         private static void CreatePedSignal(Transform parent, string name, Vector2 position)
         {
             GameObject group = Child(parent, name);
+            // Japanese pedestrian signal: two vertically stacked windows with stop/walk figures.
             AddRect(group.transform, "Housing", new Vector3(position.x, position.y, -0.4f),
-                new Vector2(0.30f, 0.42f), Hex("#202426"), 20);
-            AddSprite(group.transform, "Lamp_Stop", circleSprite,
-                new Vector3(position.x, position.y + 0.105f, -0.5f),
-                new Vector2(0.16f, 0.16f), new Color(1f, 0.12f, 0.10f) * 0.20f, 21);
-            AddSprite(group.transform, "Lamp_Walk", circleSprite,
-                new Vector3(position.x, position.y - 0.105f, -0.5f),
-                new Vector2(0.16f, 0.16f), new Color(0.10f, 0.95f, 0.25f) * 0.20f, 21);
+                new Vector2(0.42f, 0.78f), Hex("#171C20"), 20);
+            AddRect(group.transform, "Visor", new Vector3(position.x, position.y + 0.36f, -0.43f),
+                new Vector2(0.38f, 0.035f), Hex("#30383D"), 21);
+            AddSprite(group.transform, "Lamp_Stop", pedestrianStopSprite,
+                new Vector3(position.x, position.y + 0.18f, -0.5f),
+                new Vector2(0.29f, 0.29f), new Color(1f, 0.12f, 0.10f) * 0.20f, 22);
+            AddSprite(group.transform, "Lamp_Walk", pedestrianWalkSprite,
+                new Vector3(position.x, position.y - 0.18f, -0.5f),
+                new Vector2(0.29f, 0.29f), new Color(0.10f, 0.95f, 0.25f) * 0.20f, 22);
         }
 
         private static void AddRoute(
@@ -546,6 +558,28 @@ namespace SheepCrossing.Editor
                 if (head) return new Color(0.28f, 0.27f, 0.25f, 1f);
                 if (body) return new Color(0.96f, 0.94f, 0.86f, 1f);
                 return Color.clear;
+            });
+
+            // White pedestrian silhouettes are tinted red/green by the live signal state.
+            CreatePlaceholderTexture("PedestrianStopIcon.png", 64, (x, y) =>
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                bool head = (px - 32f) * (px - 32f) + (py - 49f) * (py - 49f) <= 7f * 7f;
+                bool torso = px >= 27f && px <= 37f && py >= 23f && py <= 43f;
+                bool arms = py >= 35f && py <= 40f && px >= 15f && px <= 49f;
+                bool legs = (px >= 27f && px <= 32f || px >= 33f && px <= 38f) && py >= 7f && py <= 24f;
+                return head || torso || arms || legs ? Color.white : Color.clear;
+            });
+            CreatePlaceholderTexture("PedestrianWalkIcon.png", 64, (x, y) =>
+            {
+                float px = x + 0.5f, py = y + 0.5f;
+                bool head = (px - 32f) * (px - 32f) + (py - 49f) * (py - 49f) <= 7f * 7f;
+                bool torso = px >= 27f && px <= 37f && py >= 25f && py <= 43f;
+                bool arms = (py >= 35f && py <= 40f && px >= 15f && px <= 30f) ||
+                            (py >= 37f && py <= 42f && px >= 34f && px <= 49f);
+                bool legs = (py >= 7f && py <= 27f && px >= 25f && px <= 31f) ||
+                            (py >= 7f && py <= 27f && px >= 34f && px <= 40f);
+                return head || torso || arms || legs ? Color.white : Color.clear;
             });
         }
 
