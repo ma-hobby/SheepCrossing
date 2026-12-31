@@ -28,6 +28,8 @@ namespace SheepCrossing.Runtime
             public SheepInspectorState inspectorState;
             public bool pedestrianCrossingCommitted;
             public int pedestrianLegIndex;
+            public bool yieldDecisionMade;
+            public bool yieldingForPedestrians;
             public bool completed;
         }
 
@@ -211,6 +213,14 @@ namespace SheepCrossing.Runtime
                 if (rate <= 0f) continue;
                 if (simulationElapsed >= d.nextSpawn)
                 {
+                    // Prevent a newly spawned vehicle from overlapping the vehicle already at the lane entrance.
+                    if (d.marker.participantType == ParticipantType.Vehicle &&
+                        sheep.Any(s => s.route == d.marker && !s.completed &&
+                            s.distance < config.game.minimumFollowingGap + 0.22f))
+                    {
+                        d.nextSpawn = simulationElapsed + Step;
+                        continue;
+                    }
                     Spawn(d.marker);
                     d.nextSpawn = simulationElapsed + NextInterval(rate);
                 }
@@ -262,20 +272,30 @@ namespace SheepCrossing.Runtime
 
         private void MoveSheep(float dt)
         {
-            // Process front-most sheep first so each route naturally forms a queue.
+            // Process front-most agents first so each vehicle lane forms a stable queue.
             foreach (RouteDemand demand in demands)
             {
                 List<Sheep> lane = sheep.Where(s => s.route == demand.marker && !s.completed)
                     .OrderByDescending(s => s.distance).ToList();
                 float aheadDistance = float.PositiveInfinity;
+                float aheadSpeed = 0f;
+
                 foreach (Sheep s in lane)
                 {
                     bool vehicle = s.route.participantType == ParticipantType.Vehicle;
-                    float desired = vehicle ? config.game.vehicleSheepSpeed : config.game.pedestrianSheepSpeed;
-                    float targetSpeed = desired;
-                    float acceleration = vehicle ? config.game.vehicleSheepAcceleration : config.game.pedestrianSheepAcceleration;
+                    float desiredSpeed = vehicle
+                        ? config.game.vehicleSheepSpeed
+                        : config.game.pedestrianSheepSpeed;
+                    float acceleration = vehicle
+                        ? config.game.vehicleSheepAcceleration
+                        : config.game.pedestrianSheepAcceleration;
+                    float deceleration = vehicle
+                        ? config.game.vehicleDeceleration
+                        : acceleration;
+
                     float totalLength = s.cumulativeLengths[s.cumulativeLengths.Length - 1];
                     float limit = totalLength;
+                    float targetSpeed = desiredSpeed;
                     int signalIndex;
                     SignalGroup currentGroup;
                     SignalAspect aspect;
@@ -288,24 +308,68 @@ namespace SheepCrossing.Runtime
                         while (signalIndex < s.stopDistances.Length &&
                                s.distance > s.stopDistances[signalIndex] + 0.001f)
                             signalIndex++;
+
                         currentGroup = signalIndex < s.crossingGroups.Length
                             ? s.crossingGroups[signalIndex] : s.route.signalGroup;
                         aspect = signalIndex < s.crossingGroups.Length
                             ? GetAspect(currentGroup) : SignalAspect.Green;
-                        if (aspect == SignalAspect.Yellow) desired *= 0.45f;
-                        targetSpeed = desired;
-                        if (aspect == SignalAspect.Red && signalIndex < s.stopDistances.Length)
+
+                        if (signalIndex < s.stopDistances.Length)
                         {
-                            limit = s.stopDistances[signalIndex];
-                            motionState = SheepMotionState.WaitingForVehicleSignal;
-                            stopReason = "Vehicle signal is red";
-                            targetSpeed = 0f;
+                            float stopDistance = s.stopDistances[signalIndex];
+                            SignalGroup conflictingPedestrianGroup =
+                                GetConflictingPedestrianGroup(currentGroup);
+                            bool pedestrianOnCrosswalk = HasPedestrianOnCrosswalk(conflictingPedestrianGroup);
+
+                            // A decision is made once per approach/crosswalk encounter, not every frame.
+                            float detectionRange = Mathf.Max(2f,
+                                desiredSpeed * desiredSpeed / (2f * Mathf.Max(0.1f, deceleration)) + 0.5f);
+                            if (!s.yieldDecisionMade &&
+                                s.distance >= stopDistance - detectionRange &&
+                                s.distance <= stopDistance + 0.02f &&
+                                pedestrianOnCrosswalk)
+                            {
+                                s.yieldDecisionMade = true;
+                                s.yieldingForPedestrians =
+                                    random.NextDouble() < Mathf.Clamp01(config.game.vehiclePedestrianYieldProbability);
+                            }
+
+                            bool mustStopForSignal = aspect == SignalAspect.Red;
+                            bool mustYield = s.yieldDecisionMade &&
+                                s.yieldingForPedestrians && pedestrianOnCrosswalk;
+
+                            if (mustStopForSignal || mustYield)
+                            {
+                                limit = stopDistance;
+                                targetSpeed = 0f;
+                                motionState = mustYield
+                                    ? SheepMotionState.YieldingForPedestrians
+                                    : SheepMotionState.WaitingForVehicleSignal;
+                                stopReason = mustYield
+                                    ? "Yielding to pedestrian on crosswalk"
+                                    : "Vehicle signal is red";
+                            }
+                            else if (aspect == SignalAspect.Yellow)
+                            {
+                                targetSpeed = desiredSpeed * 0.45f;
+                            }
+
+                            // Retire the encounter only after the vehicle has cleared its approach crosswalk.
+                            float shortSide = config.geometry.cameraShortSideWorldUnits;
+                            float clearDistance =
+                                Mathf.Abs(config.geometry.stopLineOffsetRatio -
+                                          config.geometry.crosswalkCenterOffsetRatio) * shortSide +
+                                config.geometry.crosswalkBandWidthRatio * shortSide + 0.2f;
+                            if (s.distance > stopDistance + clearDistance)
+                            {
+                                s.yieldDecisionMade = false;
+                                s.yieldingForPedestrians = false;
+                            }
                         }
                     }
                     else
                     {
-                        // Pedestrian legs are: start -> corner/exit. Midpoints are geometry
-                        // waypoints only; they are never signal stop lines.
+                        // Pedestrian legs are start -> corner/exit. Once committed, red cannot stop a sheep mid-crossing.
                         int legCount = s.route.isCompositePedestrianTrip ? 2 : 1;
                         float[] legEnds = s.route.isCompositePedestrianTrip
                             ? new[] { s.cumulativeLengths[2], totalLength }
@@ -317,8 +381,6 @@ namespace SheepCrossing.Runtime
 
                         if (!s.pedestrianCrossingCommitted)
                         {
-                            // A pedestrian waits only before entering a crossing, or at the
-                            // corner between two crossings. Once committed, red cannot stop it.
                             if (aspect == SignalAspect.Red)
                             {
                                 limit = signalIndex == 0 ? 0f : s.cumulativeLengths[2];
@@ -338,27 +400,61 @@ namespace SheepCrossing.Runtime
 
                         if (s.pedestrianCrossingCommitted)
                         {
-                            // Finish the current crosswalk even if its signal changes to red.
                             limit = legEnd;
-                            if (aspect == SignalAspect.Yellow) targetSpeed = desired * 0.45f;
+                            if (aspect == SignalAspect.Yellow)
+                                targetSpeed = desiredSpeed * 0.45f;
                         }
                     }
 
-                    if (!float.IsPositiveInfinity(aheadDistance))
+                    // Vehicle car-following: brake according to available gap and leader speed.
+                    if (vehicle && !float.IsPositiveInfinity(aheadDistance))
+                    {
+                        float gap = aheadDistance - s.distance;
+                        float minimumGap = config.game.minimumFollowingGap;
+                        float availableGap = Mathf.Max(0f, gap - minimumGap);
+                        float safeSpeed = Mathf.Sqrt(Mathf.Max(0f,
+                            aheadSpeed * aheadSpeed + 2f * deceleration * availableGap));
+                        float headway = Mathf.Max(0.1f, config.game.vehicleFollowingTimeHeadway);
+                        float headwaySpeed = aheadSpeed + availableGap / headway;
+                        targetSpeed = Mathf.Min(targetSpeed, Mathf.Min(safeSpeed, headwaySpeed));
+                        limit = Mathf.Min(limit, aheadDistance - minimumGap);
+                        if (gap <= minimumGap + 0.001f)
+                        {
+                            targetSpeed = Mathf.Min(targetSpeed, aheadSpeed);
+                            motionState = SheepMotionState.FollowingAnotherSheep;
+                            stopReason = "Following vehicle at minimum gap";
+                        }
+                        else if (targetSpeed < desiredSpeed - 0.01f &&
+                                 motionState == SheepMotionState.Moving)
+                        {
+                            motionState = SheepMotionState.FollowingAnotherSheep;
+                            stopReason = "Braking to maintain following distance";
+                        }
+                    }
+                    else if (!vehicle && !float.IsPositiveInfinity(aheadDistance))
                     {
                         float followingLimit = aheadDistance - config.game.minimumFollowingGap;
                         if (followingLimit < limit)
                         {
                             limit = Mathf.Max(s.distance, followingLimit);
+                            targetSpeed = 0f;
                             motionState = SheepMotionState.FollowingAnotherSheep;
                             stopReason = "Following gap";
-                            targetSpeed = 0f;
                         }
                     }
 
-                    s.speed = Mathf.MoveTowards(s.speed, targetSpeed, acceleration * dt);
-                    float next = Mathf.Min(limit, s.distance + s.speed * dt);
-                    if (next < s.distance) next = s.distance;
+                    float rate = targetSpeed < s.speed ? deceleration : acceleration;
+                    s.speed = Mathf.MoveTowards(s.speed, targetSpeed, rate * dt);
+
+                    float next = s.distance + s.speed * dt;
+                    if (next > limit)
+                    {
+                        next = Mathf.Max(s.distance, limit);
+                        if (vehicle && !float.IsPositiveInfinity(aheadDistance))
+                            s.speed = Mathf.Min(s.speed, aheadSpeed);
+                        else
+                            s.speed = 0f;
+                    }
                     s.distance = next;
 
                     if (!vehicle && s.pedestrianCrossingCommitted)
@@ -369,7 +465,6 @@ namespace SheepCrossing.Runtime
                         {
                             if (s.route.isCompositePedestrianTrip && s.pedestrianLegIndex == 0)
                             {
-                                // Arrived at the corner: the next crossing requires its own green.
                                 s.pedestrianLegIndex = 1;
                                 s.pedestrianCrossingCommitted = false;
                                 s.speed = 0f;
@@ -394,13 +489,16 @@ namespace SheepCrossing.Runtime
                     }
 
                     aheadDistance = s.distance;
+                    aheadSpeed = s.speed;
                     s.gameObject.transform.position = PositionOnRoute(s, s.distance);
                     s.inspectorState.UpdateSnapshot(
                         s.route.routeId, s.route.participantType, s.distance, s.speed,
                         totalLength, s.pedestrianLegIndex + 1, s.pedestrianCrossingCommitted,
-                        currentGroup, aspect, motionState, stopReason);
+                        currentGroup, aspect, motionState, stopReason,
+                        s.yieldDecisionMade, s.yieldingForPedestrians);
                 }
             }
+
             for (int i = sheep.Count - 1; i >= 0; i--)
             {
                 Sheep s = sheep[i];
@@ -411,6 +509,43 @@ namespace SheepCrossing.Runtime
                 Destroy(s.gameObject);
                 sheep.RemoveAt(i);
             }
+        }
+
+        private SignalGroup GetConflictingPedestrianGroup(SignalGroup vehicleGroup)
+        {
+            return vehicleGroup == SignalGroup.VehicleNorthSouth
+                ? SignalGroup.PedestrianNorthSouthCrossings
+                : SignalGroup.PedestrianEastWestCrossings;
+        }
+
+        private bool HasPedestrianOnCrosswalk(SignalGroup pedestrianGroup)
+        {
+            float shortSide = config.geometry.cameraShortSideWorldUnits;
+            float offset = config.geometry.crosswalkCenterOffsetRatio * shortSide;
+            float halfBand = config.geometry.crosswalkBandWidthRatio * shortSide * 0.5f + 0.15f;
+            float halfSpan = config.geometry.crosswalkSpanLengthRatio * shortSide * 0.5f + 0.15f;
+
+            foreach (Sheep pedestrian in sheep)
+            {
+                if (pedestrian.completed ||
+                    pedestrian.route.participantType != ParticipantType.Pedestrian ||
+                    !pedestrian.pedestrianCrossingCommitted)
+                    continue;
+
+                int leg = Mathf.Clamp(pedestrian.pedestrianLegIndex, 0,
+                    pedestrian.crossingGroups.Length - 1);
+                if (pedestrian.crossingGroups[leg] != pedestrianGroup)
+                    continue;
+
+                Vector3 position = PositionOnRoute(pedestrian, pedestrian.distance);
+                bool onCrosswalk = pedestrianGroup == SignalGroup.PedestrianNorthSouthCrossings
+                    ? Mathf.Abs(Mathf.Abs(position.y) - offset) <= halfBand &&
+                      Mathf.Abs(position.x) <= halfSpan
+                    : Mathf.Abs(Mathf.Abs(position.x) - offset) <= halfBand &&
+                      Mathf.Abs(position.y) <= halfSpan;
+                if (onCrosswalk) return true;
+            }
+            return false;
         }
 
         private Vector3 PositionOnRoute(Sheep s, float distance)
