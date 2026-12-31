@@ -17,10 +17,10 @@ MonoBehaviour:
   simulationStepSeconds: 0.05
   vehicleSheepSpeed: 21.6
   pedestrianSheepSpeed: 8.44
-  vehicleSheepAcceleration: 28.125
-  pedestrianSheepAcceleration: 11.25
+  vehicleSheepAcceleration: 9.375
+  pedestrianSheepAcceleration: 3.75
   minimumFollowingGap: 1.03
-  vehicleDeceleration: 16.875
+  vehicleDeceleration: 5.625
   vehiclePedestrianYieldProbability: 0.5
   pedestrianVehicleVisibilityDistanceMeters: 5
   vehicleFollowingTimeHeadway: 1.5
