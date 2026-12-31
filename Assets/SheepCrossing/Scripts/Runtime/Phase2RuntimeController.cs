@@ -262,8 +262,23 @@ namespace SheepCrossing.Runtime
             renderer.sprite = sheepSprite;
             renderer.color = vehicle ? new Color(0.97f, 0.91f, 0.78f) : new Color(0.88f, 0.93f, 1f);
             renderer.sortingOrder = 20;
-            float scale = vehicle ? 0.22f : 0.16f;
-            go.transform.localScale = new Vector3(scale, scale, 1f);
+            if (vehicle)
+            {
+                // Vehicle width is 60% of one lane; its length is twice its width.
+                // The local Y axis is aligned with the route direction below.
+                float laneWidth = config.geometry.laneWidthRatio *
+                                  config.geometry.cameraShortSideWorldUnits;
+                float vehicleWidth = laneWidth * 0.60f;
+                float vehicleLength = vehicleWidth * 2f;
+                go.transform.localScale = new Vector3(vehicleWidth, vehicleLength, 1f);
+                Vector3 direction = (points[1] - points[0]).normalized;
+                if (direction.sqrMagnitude > 0.0001f)
+                    go.transform.up = direction;
+            }
+            else
+            {
+                go.transform.localScale = new Vector3(0.16f, 0.16f, 1f);
+            }
             go.transform.position = marker.startPoint;
             SheepInspectorState inspectorState = go.AddComponent<SheepInspectorState>();
             sheep.Add(new Sheep
