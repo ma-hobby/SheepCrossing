@@ -31,6 +31,7 @@ namespace SheepCrossing.Runtime
             public bool yieldDecisionMade;
             public bool yieldingForPedestrians;
             public Vector3 previousPosition;
+            public Quaternion previousRotation;
             public bool accident;
             public bool completed;
         }
@@ -287,7 +288,8 @@ namespace SheepCrossing.Runtime
                 speed = 0f, points = points, cumulativeLengths = cumulative,
                 stopDistances = stopDistances, crossingGroups = crossingGroups,
                 inspectorState = inspectorState,
-                previousPosition = marker.startPoint
+                previousPosition = marker.startPoint,
+                previousRotation = go.transform.rotation
             });
         }
 
@@ -296,7 +298,10 @@ namespace SheepCrossing.Runtime
             foreach (Sheep s in sheep)
             {
                 if (s.gameObject != null)
+                {
                     s.previousPosition = s.gameObject.transform.position;
+                    s.previousRotation = s.gameObject.transform.rotation;
+                }
             }
 
             // Process front-most agents first so each vehicle lane forms a stable queue.
@@ -553,7 +558,12 @@ namespace SheepCrossing.Runtime
         /// </summary>
         private void DetectAccidents()
         {
-            const float vehicleRadius = 0.11f;
+            // Use the rendered vehicle dimensions: width = 60% of lane width,
+            // length = 2x width. Pedestrians retain their 0.16 x 0.16 visual size.
+            float laneWidth = config.geometry.laneWidthRatio *
+                              config.geometry.cameraShortSideWorldUnits;
+            float vehicleHalfWidth = laneWidth * 0.60f * 0.5f;
+            float vehicleHalfLength = laneWidth * 0.60f * 2f * 0.5f;
             const float pedestrianRadius = 0.08f;
 
             for (int i = 0; i < sheep.Count; i++)
@@ -568,22 +578,45 @@ namespace SheepCrossing.Runtime
                     if (b.completed || b.accident || b.gameObject == null) continue;
 
                     bool bVehicle = b.route.participantType == ParticipantType.Vehicle;
-                    if (!aVehicle && !bVehicle) continue; // Pedestrian-pedestrian contact is not an accident in this phase.
+                    if (!aVehicle && !bVehicle) continue;
 
-                    float radius = (aVehicle ? vehicleRadius : pedestrianRadius) +
-                                   (bVehicle ? vehicleRadius : pedestrianRadius);
+                    // Sample the complete movement interval. This preserves detection
+                    // when agents move through each other between fixed simulation steps.
+                    bool collided = false;
+                    const int sweepSamples = 8;
+                    for (int sample = 0; sample <= sweepSamples; sample++)
+                    {
+                        float t = sample / (float)sweepSamples;
+                        Vector3 aPosition = Vector3.Lerp(a.previousPosition,
+                            a.gameObject.transform.position, t);
+                        Vector3 bPosition = Vector3.Lerp(b.previousPosition,
+                            b.gameObject.transform.position, t);
+                        Quaternion aRotation = Quaternion.Slerp(a.previousRotation,
+                            a.gameObject.transform.rotation, t);
+                        Quaternion bRotation = Quaternion.Slerp(b.previousRotation,
+                            b.gameObject.transform.rotation, t);
 
-                    Vector3 relativeStart = a.previousPosition - b.previousPosition;
-                    Vector3 relativeEnd = a.gameObject.transform.position - b.gameObject.transform.position;
-                    Vector3 relativeDelta = relativeEnd - relativeStart;
-                    float denominator = relativeDelta.sqrMagnitude;
-                    float t = denominator > 0.000001f
-                        ? Mathf.Clamp01(-Vector3.Dot(relativeStart, relativeDelta) / denominator)
-                        : 0f;
-                    Vector3 closestRelativePosition = relativeStart + relativeDelta * t;
+                        if (aVehicle && bVehicle)
+                        {
+                            collided = VehicleRectanglesOverlap(
+                                aPosition, aRotation, vehicleHalfWidth, vehicleHalfLength,
+                                bPosition, bRotation, vehicleHalfWidth, vehicleHalfLength);
+                        }
+                        else
+                        {
+                            Vector3 vehiclePosition = aVehicle ? aPosition : bPosition;
+                            Quaternion vehicleRotation = aVehicle ? aRotation : bRotation;
+                            Vector3 pedestrianPosition = aVehicle ? bPosition : aPosition;
+                            collided = PedestrianCircleOverlapsVehicle(
+                                pedestrianPosition, pedestrianRadius,
+                                vehiclePosition, vehicleRotation,
+                                vehicleHalfWidth, vehicleHalfLength);
+                        }
 
-                    if (closestRelativePosition.sqrMagnitude > radius * radius)
-                        continue;
+                        if (collided) break;
+                    }
+
+                    if (!collided) continue;
 
                     a.accident = true;
                     b.accident = true;
@@ -595,6 +628,49 @@ namespace SheepCrossing.Runtime
                     break; // Each sheep can belong to only one accident event.
                 }
             }
+        }
+
+        private static bool PedestrianCircleOverlapsVehicle(
+            Vector3 pedestrianPosition, float pedestrianRadius,
+            Vector3 vehiclePosition, Quaternion vehicleRotation,
+            float halfWidth, float halfLength)
+        {
+            Vector3 local = Quaternion.Inverse(vehicleRotation) *
+                            (pedestrianPosition - vehiclePosition);
+            float closestX = Mathf.Clamp(local.x, -halfWidth, halfWidth);
+            float closestY = Mathf.Clamp(local.y, -halfLength, halfLength);
+            float dx = local.x - closestX;
+            float dy = local.y - closestY;
+            return dx * dx + dy * dy <= pedestrianRadius * pedestrianRadius;
+        }
+
+        private static bool VehicleRectanglesOverlap(
+            Vector3 positionA, Quaternion rotationA, float halfWidthA, float halfLengthA,
+            Vector3 positionB, Quaternion rotationB, float halfWidthB, float halfLengthB)
+        {
+            Vector2[] axes =
+            {
+                rotationA * Vector3.right,
+                rotationA * Vector3.up,
+                rotationB * Vector3.right,
+                rotationB * Vector3.up
+            };
+
+            Vector2 centerDelta = positionB - positionA;
+            foreach (Vector2 axis in axes)
+            {
+                float distance = Mathf.Abs(Vector2.Dot(centerDelta, axis));
+                Vector2 rightA = rotationA * Vector3.right;
+                Vector2 upA = rotationA * Vector3.up;
+                Vector2 rightB = rotationB * Vector3.right;
+                Vector2 upB = rotationB * Vector3.up;
+                float radiusA = halfWidthA * Mathf.Abs(Vector2.Dot(rightA, axis)) +
+                                halfLengthA * Mathf.Abs(Vector2.Dot(upA, axis));
+                float radiusB = halfWidthB * Mathf.Abs(Vector2.Dot(rightB, axis)) +
+                                halfLengthB * Mathf.Abs(Vector2.Dot(upB, axis));
+                if (distance > radiusA + radiusB) return false;
+            }
+            return true;
         }
 
         private SignalGroup GetConflictingPedestrianGroup(SignalGroup vehicleGroup)
