@@ -736,9 +736,9 @@ namespace SheepCrossing.Runtime
             Transform head = GameObject.Find(headName)?.transform;
             if (head == null) return;
             SignalAspect aspect = GetAspect(group);
-            SetLamp(head, "Lamp_Red", aspect == SignalAspect.Red, new Color(1f, 0.12f, 0.10f));
-            SetLamp(head, "Lamp_Yellow", aspect == SignalAspect.Yellow, new Color(1f, 0.72f, 0.08f));
-            SetLamp(head, "Lamp_Green", aspect == SignalAspect.Green, new Color(0.10f, 0.95f, 0.25f));
+            SetLamp(head, "Lamp_Red", aspect == SignalAspect.Red, new Color(1f, 0f, 0f));
+            SetLamp(head, "Lamp_Yellow", aspect == SignalAspect.Yellow, new Color(1f, 1f, 0f));
+            SetLamp(head, "Lamp_Green", aspect == SignalAspect.Green, new Color(0f, 1f, 0f));
         }
 
         private void SetPedSignalVisual(string headName, SignalGroup group)
@@ -746,8 +746,8 @@ namespace SheepCrossing.Runtime
             Transform head = GameObject.Find(headName)?.transform;
             if (head == null) return;
             bool walk = GetAspect(group) == SignalAspect.Green;
-            SetLamp(head, "Lamp_Stop", !walk, new Color(1f, 0.12f, 0.10f));
-            SetLamp(head, "Lamp_Walk", walk, new Color(0.10f, 0.95f, 0.25f));
+            SetLamp(head, "Lamp_Stop", !walk, new Color(1f, 0f, 0f));
+            SetLamp(head, "Lamp_Walk", walk, new Color(0f, 1f, 0f));
         }
 
         private static void SetLamp(Transform head, string lampName, bool on, Color litColor)
