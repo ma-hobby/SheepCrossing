@@ -265,12 +265,12 @@ namespace SheepCrossing.Runtime
             renderer.sortingOrder = 20;
             if (vehicle)
             {
-                // Vehicle width is 60% of one lane; its length is twice its width.
-                // The local Y axis is aligned with the route direction below.
+                // Dimensions are configured in GameConfig and converted using the
+                // world-space width of one lane.
                 float laneWidth = config.geometry.laneWidthRatio *
                                   config.geometry.cameraShortSideWorldUnits;
-                float vehicleWidth = laneWidth * 0.60f;
-                float vehicleLength = vehicleWidth * 2f;
+                float vehicleWidth = laneWidth * config.game.vehicleWidthLaneRatio;
+                float vehicleLength = vehicleWidth * config.game.vehicleLengthWidthRatio;
                 go.transform.localScale = new Vector3(vehicleWidth, vehicleLength, 1f);
                 Vector3 direction = (points[1] - points[0]).normalized;
                 if (direction.sqrMagnitude > 0.0001f)
@@ -278,7 +278,12 @@ namespace SheepCrossing.Runtime
             }
             else
             {
-                go.transform.localScale = new Vector3(0.16f, 0.16f, 1f);
+                float laneWidth = config.geometry.laneWidthRatio *
+                                  config.geometry.cameraShortSideWorldUnits;
+                float pedestrianSize = laneWidth *
+                    config.game.pedestrianSizeMeters /
+                    Mathf.Max(0.1f, config.game.referenceLaneWidthMeters);
+                go.transform.localScale = new Vector3(pedestrianSize, pedestrianSize, 1f);
             }
             go.transform.position = marker.startPoint;
             SheepInspectorState inspectorState = go.AddComponent<SheepInspectorState>();
@@ -558,13 +563,18 @@ namespace SheepCrossing.Runtime
         /// </summary>
         private void DetectAccidents()
         {
-            // Use the rendered vehicle dimensions: width = 60% of lane width,
-            // length = 2x width. Pedestrians retain their 0.16 x 0.16 visual size.
+            // Match collision geometry to the same configurable dimensions used by rendering.
             float laneWidth = config.geometry.laneWidthRatio *
                               config.geometry.cameraShortSideWorldUnits;
-            float vehicleHalfWidth = laneWidth * 0.60f * 0.5f;
-            float vehicleHalfLength = laneWidth * 0.60f * 2f * 0.5f;
-            const float pedestrianRadius = 0.08f;
+            float vehicleWidth = laneWidth * config.game.vehicleWidthLaneRatio;
+            float vehicleLength = vehicleWidth * config.game.vehicleLengthWidthRatio;
+            float pedestrianSize = laneWidth *
+                config.game.pedestrianSizeMeters /
+                Mathf.Max(0.1f, config.game.referenceLaneWidthMeters);
+
+            float vehicleHalfWidth = vehicleWidth * 0.5f;
+            float vehicleHalfLength = vehicleLength * 0.5f;
+            float pedestrianHalfSize = pedestrianSize * 0.5f;
 
             for (int i = 0; i < sheep.Count; i++)
             {
@@ -572,6 +582,9 @@ namespace SheepCrossing.Runtime
                 if (a.completed || a.accident || a.gameObject == null) continue;
 
                 bool aVehicle = a.route.participantType == ParticipantType.Vehicle;
+                float aHalfWidth = aVehicle ? vehicleHalfWidth : pedestrianHalfSize;
+                float aHalfLength = aVehicle ? vehicleHalfLength : pedestrianHalfSize;
+
                 for (int j = i + 1; j < sheep.Count; j++)
                 {
                     Sheep b = sheep[j];
@@ -580,8 +593,10 @@ namespace SheepCrossing.Runtime
                     bool bVehicle = b.route.participantType == ParticipantType.Vehicle;
                     if (!aVehicle && !bVehicle) continue;
 
-                    // Sample the complete movement interval. This preserves detection
-                    // when agents move through each other between fixed simulation steps.
+                    float bHalfWidth = bVehicle ? vehicleHalfWidth : pedestrianHalfSize;
+                    float bHalfLength = bVehicle ? vehicleHalfLength : pedestrianHalfSize;
+
+                    // Sweep the interval to reduce tunnelling between fixed simulation steps.
                     bool collided = false;
                     const int sweepSamples = 8;
                     for (int sample = 0; sample <= sweepSamples; sample++)
@@ -596,23 +611,9 @@ namespace SheepCrossing.Runtime
                         Quaternion bRotation = Quaternion.Slerp(b.previousRotation,
                             b.gameObject.transform.rotation, t);
 
-                        if (aVehicle && bVehicle)
-                        {
-                            collided = VehicleRectanglesOverlap(
-                                aPosition, aRotation, vehicleHalfWidth, vehicleHalfLength,
-                                bPosition, bRotation, vehicleHalfWidth, vehicleHalfLength);
-                        }
-                        else
-                        {
-                            Vector3 vehiclePosition = aVehicle ? aPosition : bPosition;
-                            Quaternion vehicleRotation = aVehicle ? aRotation : bRotation;
-                            Vector3 pedestrianPosition = aVehicle ? bPosition : aPosition;
-                            collided = PedestrianCircleOverlapsVehicle(
-                                pedestrianPosition, pedestrianRadius,
-                                vehiclePosition, vehicleRotation,
-                                vehicleHalfWidth, vehicleHalfLength);
-                        }
-
+                        collided = RectanglesOverlap(
+                            aPosition, aRotation, aHalfWidth, aHalfLength,
+                            bPosition, bRotation, bHalfWidth, bHalfLength);
                         if (collided) break;
                     }
 
@@ -630,40 +631,20 @@ namespace SheepCrossing.Runtime
             }
         }
 
-        private static bool PedestrianCircleOverlapsVehicle(
-            Vector3 pedestrianPosition, float pedestrianRadius,
-            Vector3 vehiclePosition, Quaternion vehicleRotation,
-            float halfWidth, float halfLength)
-        {
-            Vector3 local = Quaternion.Inverse(vehicleRotation) *
-                            (pedestrianPosition - vehiclePosition);
-            float closestX = Mathf.Clamp(local.x, -halfWidth, halfWidth);
-            float closestY = Mathf.Clamp(local.y, -halfLength, halfLength);
-            float dx = local.x - closestX;
-            float dy = local.y - closestY;
-            return dx * dx + dy * dy <= pedestrianRadius * pedestrianRadius;
-        }
-
-        private static bool VehicleRectanglesOverlap(
+        private static bool RectanglesOverlap(
             Vector3 positionA, Quaternion rotationA, float halfWidthA, float halfLengthA,
             Vector3 positionB, Quaternion rotationB, float halfWidthB, float halfLengthB)
         {
-            Vector2[] axes =
-            {
-                rotationA * Vector3.right,
-                rotationA * Vector3.up,
-                rotationB * Vector3.right,
-                rotationB * Vector3.up
-            };
-
+            Vector2 rightA = rotationA * Vector3.right;
+            Vector2 upA = rotationA * Vector3.up;
+            Vector2 rightB = rotationB * Vector3.right;
+            Vector2 upB = rotationB * Vector3.up;
+            Vector2[] axes = { rightA, upA, rightB, upB };
             Vector2 centerDelta = positionB - positionA;
+
             foreach (Vector2 axis in axes)
             {
                 float distance = Mathf.Abs(Vector2.Dot(centerDelta, axis));
-                Vector2 rightA = rotationA * Vector3.right;
-                Vector2 upA = rotationA * Vector3.up;
-                Vector2 rightB = rotationB * Vector3.right;
-                Vector2 upB = rotationB * Vector3.up;
                 float radiusA = halfWidthA * Mathf.Abs(Vector2.Dot(rightA, axis)) +
                                 halfLengthA * Mathf.Abs(Vector2.Dot(upA, axis));
                 float radiusB = halfWidthB * Mathf.Abs(Vector2.Dot(rightB, axis)) +
