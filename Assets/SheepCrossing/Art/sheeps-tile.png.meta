@@ -252,40 +252,10 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: sheeps-tile_5
-      rect:
-        serializedVersion: 2
-        x: 2350.5
-        y: 700
-        width: 1567
-        height: 1400
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      tessellationDetail: 0
-      bones: []
-      spriteID: 7d64279f799f4c44b81f0fe511615afe
-      internalID: 1305410826
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
       name: sheeps-tile_Vleft
       rect:
         serializedVersion: 2
-        x: 3364
+        x: 3373
         y: 0
         width: 1567
         height: 1400
@@ -315,7 +285,7 @@ TextureImporter:
       name: sheeps-tile_Pright
       rect:
         serializedVersion: 2
-        x: 252
+        x: 233
         y: 18
         width: 1567
         height: 1400
@@ -337,66 +307,6 @@ TextureImporter:
       bones: []
       spriteID: f7f1f197e87d5d342a711b9cae7c89de
       internalID: 548887381
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: sheeps-tile_8
-      rect:
-        serializedVersion: 2
-        x: 1567
-        y: 0
-        width: 1567
-        height: 1400
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      tessellationDetail: 0
-      bones: []
-      spriteID: 84422fbd1d8e8fb47bb57ad1550c0a76
-      internalID: -1285662529
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: sheeps-tile_9
-      rect:
-        serializedVersion: 2
-        x: 3134
-        y: 0
-        width: 1567
-        height: 1400
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      tessellationDetail: 0
-      bones: []
-      spriteID: 2f43b5a3f0935da4ea4756af1ee71173
-      internalID: -2006199678
       vertices: []
       indices: 
       edges: []
