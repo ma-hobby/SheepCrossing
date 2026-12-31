@@ -749,24 +749,37 @@ namespace SheepCrossing.Runtime
             renderer.sprite = selected != null ? selected : sheepSprite;
             s.visualObject.transform.rotation = Quaternion.identity;
 
+            // Sprite source rectangles are not necessarily square. Normalize by the
+            // sprite's native bounds so its rendered world-space footprint matches
+            // the collision dimensions exactly, independent of source aspect ratio.
+            float laneWidth = config.geometry.laneWidthRatio *
+                              config.geometry.cameraShortSideWorldUnits;
+            float targetWidth;
+            float targetHeight;
             if (vehicle)
             {
-                float laneWidth = config.geometry.laneWidthRatio *
-                                  config.geometry.cameraShortSideWorldUnits;
                 float width = laneWidth * config.game.vehicleWidthLaneRatio;
                 float length = width * config.game.vehicleLengthWidthRatio;
-                s.visualObject.transform.localScale = horizontal
-                    ? new Vector3(length, width, 1f)
-                    : new Vector3(width, length, 1f);
+                targetWidth = horizontal ? length : width;
+                targetHeight = horizontal ? width : length;
             }
             else
             {
-                float laneWidth = config.geometry.laneWidthRatio *
-                                  config.geometry.cameraShortSideWorldUnits;
                 float size = laneWidth * config.game.pedestrianSizeMeters /
                              Mathf.Max(0.1f, config.game.referenceLaneWidthMeters);
-                s.visualObject.transform.localScale = new Vector3(size, size, 1f);
+                targetWidth = size;
+                targetHeight = size;
             }
+
+            Vector2 sourceSize = renderer.sprite != null
+                ? renderer.sprite.bounds.size
+                : Vector2.one;
+            float sourceWidth = Mathf.Max(0.0001f, sourceSize.x);
+            float sourceHeight = Mathf.Max(0.0001f, sourceSize.y);
+            s.visualObject.transform.localScale = new Vector3(
+                targetWidth / sourceWidth,
+                targetHeight / sourceHeight,
+                1f);
         }
 
         private Vector3 PositionOnRoute(Sheep s, float distance)
