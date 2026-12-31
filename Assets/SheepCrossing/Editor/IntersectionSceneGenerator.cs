@@ -250,10 +250,9 @@ namespace SheepCrossing.Editor
 
             GameObject main = new GameObject("Main Camera");
             main.tag = "MainCamera";
-            // SpriteRenderer geometry is placed on z=0 and slightly negative z.
-            // The default camera looks along -Z, so place it on the positive-Z side
-            // to keep the entire XY scene in front of the camera.
-            main.transform.position = new Vector3(0f, 0f, 10f);
+            // Keep the camera at z=-10, as verified in the Unity Game view.
+            // SpriteRenderer geometry is at z=0 or slightly negative z.
+            main.transform.position = new Vector3(0f, 0f, -10f);
 
             Camera camera = main.AddComponent<Camera>();
             camera.orthographic = true;
