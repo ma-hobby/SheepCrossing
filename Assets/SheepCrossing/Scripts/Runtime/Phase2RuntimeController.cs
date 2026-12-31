@@ -998,7 +998,7 @@ namespace SheepCrossing.Runtime
             Color previousColor = GUI.color;
             GUI.color = new Color(0.10f, 0.13f, 0.14f, 0.96f);
             GUI.Box(new Rect(xPanel - 12f * scale, yPanel - 12f * scale,
-                panelWidth + 24f * scale, 550f * scale), GUIContent.none);
+                panelWidth + 24f * scale, 600f * scale), GUIContent.none);
             GUI.color = Color.white;
             GUI.Label(new Rect(xPanel, yPanel, panelWidth, 32 * scale), "SHEEP CROSSING");
             GUI.Label(new Rect(xPanel, yPanel + 38 * scale, panelWidth, 28 * scale), $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
@@ -1028,6 +1028,10 @@ namespace SheepCrossing.Runtime
                 config.signals.pedestrianRedClearanceDelaySeconds, 0f, 10f);
             config.signals.pedestrianRedClearanceDelaySeconds = Mathf.Clamp(
                 Mathf.Round(clearance * 2f) * 0.5f, 0f, 10f);
+
+            if (GUI.Button(new Rect(xPanel, yPanel + 510 * scale,
+                panelWidth, 48 * scale), "リスタート"))
+                RestartGame();
 
             GUI.color = previousColor;
         }
