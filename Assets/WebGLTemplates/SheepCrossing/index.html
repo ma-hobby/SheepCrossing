@@ -39,7 +39,15 @@
     const warningBanner = document.querySelector("#unity-warning");
 
     function showWarning(message) {
-      warningBanner.textContent = message;
+      const warning = String(message);
+      // Hide only the known touch-handler JSPI warning. Other Unity warnings
+      // and errors remain visible.
+      if (warning.includes("SuspendError") &&
+          warning.includes("WebAssembly.promising")) {
+        console.warn("Suppressed known Unity WebGL touch JSPI warning:", warning);
+        return;
+      }
+      warningBanner.textContent = warning;
       warningBanner.style.display = "block";
     }
 
