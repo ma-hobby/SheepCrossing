@@ -18,6 +18,7 @@ namespace SheepCrossing.Configuration
         [Min(0.05f)] public float minimumFollowingGap = 0.55f;
         [Min(0.1f)] public float vehicleDeceleration = 3f;
         [Range(0f, 1f)] public float vehiclePedestrianYieldProbability = 0.5f;
+        [Min(0f)] public float pedestrianVehicleVisibilityDistanceMeters = 5f;
         [Min(0.1f)] public float vehicleFollowingTimeHeadway = 1.5f;
 
         [Header("Participant dimensions (real-world reference)")]
