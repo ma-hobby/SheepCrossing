@@ -696,12 +696,21 @@ namespace SheepCrossing.Runtime
 
         private bool IsStoppedVehicleBeyondStopLine(Sheep vehicle)
         {
-            return vehicle != null &&
-                vehicle.route.participantType == ParticipantType.Vehicle &&
-                vehicle.stopDistances != null &&
-                vehicle.stopDistances.Length > 0 &&
-                vehicle.distance > vehicle.stopDistances[0] + 0.01f &&
-                vehicle.speed <= 0.05f;
+            if (vehicle == null ||
+                vehicle.route.participantType != ParticipantType.Vehicle ||
+                vehicle.stopDistances == null ||
+                vehicle.stopDistances.Length == 0 ||
+                vehicle.speed > 0.05f)
+                return false;
+
+            // The stop-line distance is measured to the vehicle centre's route position.
+            // Treat the vehicle as having entered the crossing once its front edge passes
+            // the line; requiring the centre to pass it misses vehicles stopped astride it.
+            float vehicleHalfLength = vehicle.gameObject != null
+                ? vehicle.gameObject.transform.localScale.y * 0.5f
+                : 0f;
+            return vehicle.distance + vehicleHalfLength >
+                vehicle.stopDistances[0] + 0.01f;
         }
 
         private static bool RectanglesOverlap(
