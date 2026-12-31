@@ -13,10 +13,11 @@ namespace SheepCrossing.Editor
     {
         private const string ScenePath = "Assets/Scenes/MainScene.unity";
         private const string ConfigFolder = "Assets/SheepCrossing/ScriptableObjects";
-        private const string SpriteFolder = "Assets/SheepCrossing/Art/Generated";
+        private const string SpriteFolder = "Assets/Resources/SheepCrossing/Art/Generated";
 
         private static Sprite squareSprite;
         private static Sprite circleSprite;
+        private static Sprite backgroundSprite;
 
         [MenuItem("Sheep Crossing/Phase 2/Generate Main Scene")]
         public static void GenerateMainScene()
@@ -47,6 +48,9 @@ namespace SheepCrossing.Editor
 
             squareSprite = LoadOrCreateSprite("Square.png", false);
             circleSprite = LoadOrCreateSprite("Circle.png", true);
+            CreatePlaceholderArt();
+            backgroundSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                SpriteFolder + "/BackgroundPlaceholder.png");
 
             Scene scene = EditorSceneManager.NewScene(
                 NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -248,6 +252,13 @@ namespace SheepCrossing.Editor
             bgCamera.backgroundColor = Hex("#252B2D");
             bgCamera.cullingMask = 0;
 
+            GameObject backgroundImage = new GameObject("BackgroundImage");
+            SpriteRenderer backgroundRenderer = backgroundImage.AddComponent<SpriteRenderer>();
+            backgroundRenderer.sprite = backgroundSprite;
+            backgroundRenderer.sortingOrder = -100;
+            backgroundImage.transform.position = new Vector3(0f, 0f, 5f);
+            backgroundImage.transform.localScale = new Vector3(14f, 11f, 1f);
+
             GameObject main = new GameObject("Main Camera");
             main.tag = "MainCamera";
             // Keep the camera at z=-10, as verified in the Unity Game view.
@@ -324,16 +335,18 @@ namespace SheepCrossing.Editor
         {
             GameObject group = Child(parent, name);
             AddRect(group.transform, "Housing", new Vector3(position.x, position.y, -0.4f),
-                new Vector2(0.34f, 0.78f), Hex("#202426"), 20);
+                new Vector2(0.78f, 0.34f), Hex("#202426"), 20);
 
-            float[] y = { 0.22f, 0f, -0.22f };
-            Color[] colors = { Hex("#633333"), Hex("#68522D"), Hex("#31553B") };
-            string[] labels = { "Red", "Amber", "Green" };
+            float[] x = { -0.22f, 0f, 0.22f };
+            Color[] colors = { new Color(1f, 0.12f, 0.10f) * 0.20f,
+                               new Color(1f, 0.72f, 0.08f) * 0.20f,
+                               new Color(0.10f, 0.95f, 0.25f) * 0.20f };
+            string[] labels = { "Lamp_Red", "Lamp_Yellow", "Lamp_Green" };
             for (int i = 0; i < 3; i++)
             {
                 AddSprite(group.transform, labels[i], circleSprite,
-                    new Vector3(position.x, position.y + y[i], -0.5f),
-                    new Vector2(0.15f, 0.15f), colors[i], 21);
+                    new Vector3(position.x + x[i], position.y, -0.5f),
+                    new Vector2(0.20f, 0.20f), colors[i], 21);
             }
         }
 
@@ -341,13 +354,13 @@ namespace SheepCrossing.Editor
         {
             GameObject group = Child(parent, name);
             AddRect(group.transform, "Housing", new Vector3(position.x, position.y, -0.4f),
-                new Vector2(0.30f, 0.38f), Hex("#202426"), 20);
-            AddSprite(group.transform, "PedRed", circleSprite,
-                new Vector3(position.x, position.y + 0.075f, -0.5f),
-                new Vector2(0.12f, 0.12f), Hex("#633333"), 21);
-            AddSprite(group.transform, "PedGreen", circleSprite,
-                new Vector3(position.x, position.y - 0.075f, -0.5f),
-                new Vector2(0.12f, 0.12f), Hex("#31553B"), 21);
+                new Vector2(0.30f, 0.42f), Hex("#202426"), 20);
+            AddSprite(group.transform, "Lamp_Stop", circleSprite,
+                new Vector3(position.x, position.y + 0.105f, -0.5f),
+                new Vector2(0.16f, 0.16f), new Color(1f, 0.12f, 0.10f) * 0.20f, 21);
+            AddSprite(group.transform, "Lamp_Walk", circleSprite,
+                new Vector3(position.x, position.y - 0.105f, -0.5f),
+                new Vector2(0.16f, 0.16f), new Color(0.10f, 0.95f, 0.25f) * 0.20f, 21);
         }
 
         private static void AddRoute(
@@ -511,6 +524,54 @@ namespace SheepCrossing.Editor
             }
 
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+
+        private static void CreatePlaceholderArt()
+        {
+            CreatePlaceholderTexture("BackgroundPlaceholder.png", 256, (x, y) =>
+            {
+                float variation = ((x / 16 + y / 16) % 2 == 0) ? 0.025f : -0.015f;
+                return new Color(0.22f + variation, 0.38f + variation, 0.20f, 1f);
+            });
+
+            CreatePlaceholderTexture("SheepPlaceholder.png", 64, (x, y) =>
+            {
+                float px = x + 0.5f;
+                float py = y + 0.5f;
+                bool body = Mathf.Pow((px - 29f) / 21f, 2f) + Mathf.Pow((py - 34f) / 17f, 2f) <= 1f;
+                bool head = Mathf.Pow((px - 49f) / 9f, 2f) + Mathf.Pow((py - 40f) / 9f, 2f) <= 1f;
+                bool leg = (px > 17f && px < 22f || px > 36f && px < 41f) && py > 43f && py < 59f;
+                if (leg) return new Color(0.18f, 0.17f, 0.16f, 1f);
+                if (head) return new Color(0.28f, 0.27f, 0.25f, 1f);
+                if (body) return new Color(0.96f, 0.94f, 0.86f, 1f);
+                return Color.clear;
+            });
+        }
+
+        private static void CreatePlaceholderTexture(string fileName, int size, System.Func<int, int, Color> pixel)
+        {
+            string path = SpriteFolder + "/" + fileName;
+            if (AssetDatabase.LoadAssetAtPath<Sprite>(path) != null) return;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Point;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                texture.SetPixel(x, y, pixel(x, y));
+            texture.Apply();
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Point;
+                importer.SaveAndReimport();
+            }
         }
 
         private static void EnsureFolder(string path)
