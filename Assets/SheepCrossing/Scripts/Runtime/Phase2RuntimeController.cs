@@ -775,7 +775,10 @@ namespace SheepCrossing.Runtime
                     ? pedestrian.cumulativeLengths[2]
                     : 0f;
             Vector3 stopPosition = PositionOnRoute(pedestrian, stopPositionDistance);
-            float visibleDistanceSquared = visibleDistance * visibleDistance;
+            float laneWidth = laneWidthWorld;
+            float vehicleWidth = laneWidth * config.game.vehicleWidthLaneRatio;
+            float vehicleHalfLength = vehicleWidth *
+                config.game.vehicleLengthWidthRatio * 0.5f;
 
             foreach (Sheep vehicle in sheep)
             {
@@ -787,7 +790,10 @@ namespace SheepCrossing.Runtime
                     continue;
 
                 Vector3 vehiclePosition = PositionOnRoute(vehicle, vehicle.distance);
-                if ((vehiclePosition - stopPosition).sqrMagnitude <= visibleDistanceSquared)
+                // Count the vehicle as visible when any part of its body enters the
+                // configured range, rather than requiring its center to enter it.
+                float effectiveRange = visibleDistance + vehicleHalfLength;
+                if ((vehiclePosition - stopPosition).sqrMagnitude <= effectiveRange * effectiveRange)
                     return true;
             }
             return false;
