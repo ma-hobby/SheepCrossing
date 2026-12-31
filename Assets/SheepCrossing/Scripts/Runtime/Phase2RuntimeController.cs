@@ -49,6 +49,7 @@ namespace SheepCrossing.Runtime
         private readonly List<RouteDemand> demands = new List<RouteDemand>();
         private System.Random random;
         private Texture2D sheepTexture;
+        private Font uiFont;
         private Sprite sheepSprite;
         private SheepSpriteSet directionalSprites;
         private float realElapsed;
@@ -94,6 +95,7 @@ namespace SheepCrossing.Runtime
             }
             int seed = config.traffic.useFixedRandomSeed ? config.traffic.randomSeed : Environment.TickCount;
             random = new System.Random(seed);
+            uiFont = CreateJapaneseUiFont();
             BuildDemands();
             BuildSheepSprite();
             initialized = true;
@@ -949,9 +951,62 @@ namespace SheepCrossing.Runtime
             UpdateSignalVisuals();
         }
 
+        private static Font CreateJapaneseUiFont()
+        {
+            // IMGUI's default font does not reliably include Japanese glyphs.
+            // Use installed Japanese fonts in priority order, with fallbacks for
+            // common Windows and macOS installations.
+            string[] candidates =
+            {
+                "Yu Gothic UI",
+                "Yu Gothic",
+                "Meiryo UI",
+                "Meiryo",
+                "Hiragino Sans",
+                "Hiragino Kaku Gothic ProN",
+                "Noto Sans CJK JP",
+                "Noto Sans JP",
+                "MS Gothic",
+                "MS PGothic"
+            };
+
+            try
+            {
+                string[] installedFonts = Font.GetOSInstalledFontNames();
+                if (installedFonts == null || installedFonts.Length == 0)
+                {
+                    Debug.LogWarning("Japanese UI font: no installed OS fonts were reported. Using the default GUI font.");
+                    return null;
+                }
+
+                List<string> availableFonts = candidates
+                    .Where(candidate => installedFonts.Any(installed =>
+                        string.Equals(installed, candidate, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+
+                if (availableFonts.Count == 0)
+                {
+                    Debug.LogWarning("Japanese UI font: no supported Japanese font was found on this device. Using the default GUI font.");
+                    return null;
+                }
+
+                Font font = Font.CreateDynamicFontFromOSFont(availableFonts.ToArray(), 18);
+                if (font == null)
+                    Debug.LogWarning("Japanese UI font: Unity could not create a font from the installed Japanese fonts.");
+
+                return font;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Japanese UI font initialization failed: " + exception.Message);
+                return null;
+            }
+        }
+
         private void OnGUI()
         {
             if (!initialized) return;
+            if (uiFont != null) GUI.skin.font = uiFont;
             float sx = Screen.width / 1280f;
             float sy = Screen.height / 720f;
             float scale = Mathf.Min(sx, sy);
