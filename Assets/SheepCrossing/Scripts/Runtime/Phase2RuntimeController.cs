@@ -457,15 +457,18 @@ namespace SheepCrossing.Runtime
 
                         if (!s.pedestrianCrossingCommitted)
                         {
-                            if (aspect == SignalAspect.Red)
+                            bool vehicleInView = HasConflictingVehicleNearPedestrianStopLine(s, currentGroup);
+                            if (aspect == SignalAspect.Red || vehicleInView)
                             {
                                 limit = signalIndex == 0 ? 0f : s.cumulativeLengths[2];
                                 motionState = signalIndex == 0
                                     ? SheepMotionState.WaitingForPedestrianSignal
                                     : SheepMotionState.WaitingAtCornerForSecondCrossing;
-                                stopReason = signalIndex == 0
-                                    ? "Waiting before entering first crosswalk (red)"
-                                    : "Waiting at corner for second crosswalk (red)";
+                                stopReason = vehicleInView
+                                    ? "Waiting for vehicle within pedestrian sight distance"
+                                    : signalIndex == 0
+                                        ? "Waiting before entering first crosswalk (red)"
+                                        : "Waiting at corner for second crosswalk (red)";
                                 targetSpeed = 0f;
                             }
                             else
@@ -756,15 +759,23 @@ namespace SheepCrossing.Runtime
             return false;
         }
 
-        private bool HasVehicleOnCrosswalk(SignalGroup pedestrianGroup)
+        private bool HasConflictingVehicleNearPedestrianStopLine(
+            Sheep pedestrian, SignalGroup pedestrianGroup)
         {
-            float shortSide = config.geometry.cameraShortSideWorldUnits;
-            float offset = config.geometry.crosswalkCenterOffsetRatio * shortSide;
-            float halfBand = config.geometry.crosswalkBandWidthRatio * shortSide * 0.5f;
-            float halfSpan = config.geometry.crosswalkSpanLengthRatio * shortSide * 0.5f;
-            float laneWidth = config.geometry.laneWidthRatio * shortSide;
-            float vehicleWidth = laneWidth * config.game.vehicleWidthLaneRatio;
-            float vehicleLength = vehicleWidth * config.game.vehicleLengthWidthRatio;
+            // Convert the Inspector distance in metres to this scene's world units.
+            float laneWidthWorld = config.geometry.laneWidthRatio *
+                                   config.geometry.cameraShortSideWorldUnits;
+            float worldUnitsPerMetre = laneWidthWorld /
+                Mathf.Max(0.1f, config.game.referenceLaneWidthMeters);
+            float visibleDistance = Mathf.Max(0f,
+                config.game.pedestrianVehicleVisibilityDistanceMeters) * worldUnitsPerMetre;
+
+            float stopPositionDistance = pedestrian.route.isCompositePedestrianTrip &&
+                pedestrian.pedestrianLegIndex > 0
+                    ? pedestrian.cumulativeLengths[2]
+                    : 0f;
+            Vector3 stopPosition = PositionOnRoute(pedestrian, stopPositionDistance);
+            float visibleDistanceSquared = visibleDistance * visibleDistance;
 
             foreach (Sheep vehicle in sheep)
             {
@@ -772,15 +783,12 @@ namespace SheepCrossing.Runtime
                     vehicle.route.participantType != ParticipantType.Vehicle)
                     continue;
 
-                // Include the vehicle's footprint, not only its center, so the
-                // pedestrian signal stays red until the whole vehicle has cleared.
-                Vector3 position = PositionOnRoute(vehicle, vehicle.distance);
-                bool overlapsCrosswalk = pedestrianGroup == SignalGroup.PedestrianNorthSouthCrossings
-                    ? Mathf.Abs(Mathf.Abs(position.y) - offset) <= halfBand + vehicleLength * 0.5f &&
-                      Mathf.Abs(position.x) <= halfSpan + vehicleWidth * 0.5f
-                    : Mathf.Abs(Mathf.Abs(position.x) - offset) <= halfBand + vehicleLength * 0.5f &&
-                      Mathf.Abs(position.y) <= halfSpan + vehicleWidth * 0.5f;
-                if (overlapsCrosswalk) return true;
+                if (GetConflictingPedestrianGroup(vehicle.route.signalGroup) != pedestrianGroup)
+                    continue;
+
+                Vector3 vehiclePosition = PositionOnRoute(vehicle, vehicle.distance);
+                if ((vehiclePosition - stopPosition).sqrMagnitude <= visibleDistanceSquared)
+                    return true;
             }
             return false;
         }
@@ -925,11 +933,7 @@ namespace SheepCrossing.Runtime
             bool pedestrianGreen = group == SignalGroup.PedestrianNorthSouthCrossings ? !ns :
                 group == SignalGroup.PedestrianEastWestCrossings ? ns : false;
             if (stage == SignalStage.Green)
-            {
-                if (pedestrianGreen && HasVehicleOnCrosswalk(group))
-                    return SignalAspect.Red;
                 return vehicleGreen || pedestrianGreen ? SignalAspect.Green : SignalAspect.Red;
-            }
             if (stage == SignalStage.PedestrianClearance)
                 // Keep the non-conflicting pedestrian crossing green while only the
                 // crossing that conflicts with the active vehicle phase clears.
