@@ -63,6 +63,9 @@ namespace SheepCrossing.Runtime
         private int accidentCount;
         private int accidentVehicleCount;
         private int accidentPedestrianCount;
+        private float totalWaitingSeconds;
+        private int remainingAtEnd;
+        private int finalScore;
         private bool finished;
         private bool initialized;
 
@@ -105,7 +108,7 @@ namespace SheepCrossing.Runtime
             if (realElapsed >= DurationReal)
             {
                 realElapsed = DurationReal;
-                finished = true;
+                EndGame();
                 return;
             }
             accumulator += dt * TimeScale;
@@ -547,6 +550,10 @@ namespace SheepCrossing.Runtime
                     UpdateDirectionalSprite(s, travelDirection);
                     if (s.visualObject != null)
                         s.visualObject.transform.position = s.gameObject.transform.position;
+                    if (s.speed <= 0.01f && motionState != SheepMotionState.Moving &&
+                        motionState != SheepMotionState.Completed)
+                        totalWaitingSeconds += dt;
+
                     s.inspectorState.UpdateSnapshot(
                         s.route.routeId, s.route.participantType, s.distance, s.speed,
                         totalLength, s.pedestrianLegIndex + 1, s.pedestrianCrossingCommitted,
@@ -876,40 +883,135 @@ namespace SheepCrossing.Runtime
             SetStage(SignalStage.ManualReturnAllRed);
         }
 
+        private void EndGame()
+        {
+            if (finished) return;
+
+            finished = true;
+            remainingAtEnd = sheep.Count;
+            finalScore = score * 100
+                - Mathf.CeilToInt(totalWaitingSeconds)
+                - accidentCount * 500
+                - remainingAtEnd * 50;
+
+            // Freeze the traffic indication in all-red while the result is displayed.
+            SetStage(SignalStage.AllRed);
+            UpdateSignalVisuals();
+        }
+
+        private void RestartGame()
+        {
+            // Remove every active participant before rebuilding the simulation state.
+            foreach (Sheep s in sheep)
+            {
+                if (s.gameObject != null)
+                {
+                    s.gameObject.SetActive(false);
+                    Destroy(s.gameObject);
+                }
+                if (s.visualObject != null)
+                {
+                    s.visualObject.SetActive(false);
+                    Destroy(s.visualObject);
+                }
+            }
+            sheep.Clear();
+
+            int seed = config.traffic.useFixedRandomSeed
+                ? config.traffic.randomSeed : Environment.TickCount;
+            random = new System.Random(seed);
+            demands.Clear();
+            BuildDemands();
+
+            realElapsed = 0f;
+            simulationElapsed = 0f;
+            accumulator = 0f;
+            signalElapsed = 0f;
+            demandElapsed = 0f;
+            demandChangesDone = 0;
+
+            score = 0;
+            completedVehicles = 0;
+            completedPedestrians = 0;
+            accidentCount = 0;
+            accidentVehicleCount = 0;
+            accidentPedestrianCount = 0;
+            totalWaitingSeconds = 0f;
+            remainingAtEnd = 0;
+            finalScore = 0;
+
+            mode = SignalMode.Automatic;
+            phase = SignalPhase.NorthSouth;
+            stage = SignalStage.Green;
+            stageElapsed = 0f;
+            phaseAfterAllRed = SignalPhase.EastWest;
+
+            finished = false;
+            UpdateSignalVisuals();
+        }
+
         private void OnGUI()
         {
             if (!initialized) return;
             float sx = Screen.width / 1280f;
             float sy = Screen.height / 720f;
             float scale = Mathf.Min(sx, sy);
-            float x = Screen.width * 0.715f;
-            float y = Screen.height * 0.08f;
-            float w = Screen.width * 0.26f;
             GUI.skin.label.fontSize = Mathf.RoundToInt(18 * scale);
             GUI.skin.button.fontSize = Mathf.RoundToInt(17 * scale);
             GUI.skin.label.normal.textColor = Color.white;
             GUI.skin.label.hover.textColor = Color.white;
             GUI.skin.label.active.textColor = Color.white;
             GUI.skin.label.focused.textColor = Color.white;
+
+            if (finished)
+            {
+                float boxWidth = 560f * scale;
+                float boxHeight = 470f * scale;
+                float x = (Screen.width - boxWidth) * 0.5f;
+                float y = (Screen.height - boxHeight) * 0.5f;
+                GUI.color = new Color(0.08f, 0.11f, 0.12f, 0.97f);
+                GUI.Box(new Rect(x, y, boxWidth, boxHeight), GUIContent.none);
+                GUI.color = Color.white;
+
+                float left = x + 36f * scale;
+                float width = boxWidth - 72f * scale;
+                float line = 34f * scale;
+                float top = y + 24f * scale;
+                GUI.Label(new Rect(left, top, width, line), "ゲーム終了 - RESULT");
+                GUI.Label(new Rect(left, top + line, width, line), $"総合スコア：{finalScore} 点");
+                GUI.Label(new Rect(left, top + line * 2f, width, line), $"通過加点：{score} 頭 × 100 = {score * 100} 点");
+                GUI.Label(new Rect(left, top + line * 3f, width, line), $"歩行者通過：{completedPedestrians} 頭");
+                GUI.Label(new Rect(left, top + line * 4f, width, line), $"車両通過：{completedVehicles} 台");
+                GUI.Label(new Rect(left, top + line * 5f, width, line), $"待ち時間：{totalWaitingSeconds:F1} 秒（−{Mathf.CeilToInt(totalWaitingSeconds)} 点）");
+                GUI.Label(new Rect(left, top + line * 6f, width, line), $"事故：{accidentCount} 件（−{accidentCount * 500} 点）");
+                GUI.Label(new Rect(left, top + line * 7f, width, line), $"終了時に残った羊：{remainingAtEnd} 頭（−{remainingAtEnd * 50} 点）");
+                GUI.Label(new Rect(left, top + line * 8f, width, line), $"事故退場：車両 {accidentVehicleCount} 台 / 歩行者 {accidentPedestrianCount} 頭");
+
+                if (GUI.Button(new Rect(left, top + line * 9f + 12f * scale,
+                    width, 48f * scale), "もう一度プレイ"))
+                    RestartGame();
+                return;
+            }
+
+            float xPanel = Screen.width * 0.715f;
+            float yPanel = Screen.height * 0.08f;
+            float panelWidth = Screen.width * 0.26f;
             Color previousColor = GUI.color;
             GUI.color = new Color(0.10f, 0.13f, 0.14f, 0.96f);
-            GUI.Box(new Rect(x - 12f * scale, y - 12f * scale,
-                w + 24f * scale, 470f * scale), GUIContent.none);
+            GUI.Box(new Rect(xPanel - 12f * scale, yPanel - 12f * scale,
+                panelWidth + 24f * scale, 470f * scale), GUIContent.none);
             GUI.color = Color.white;
-            GUI.Label(new Rect(x, y, w, 32 * scale), "SHEEP CROSSING");
-            GUI.Label(new Rect(x, y + 38 * scale, w, 28 * scale), $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
-            GUI.Label(new Rect(x, y + 70 * scale, w, 28 * scale), $"シミュレーション  {simulationElapsed:F1} / {DurationSimulation:F0} 秒");
-            GUI.Label(new Rect(x, y + 102 * scale, w, 28 * scale), $"モード：{(mode == SignalMode.Manual ? "手動" : "自動")}");
-            GUI.Label(new Rect(x, y + 132 * scale, w, 28 * scale), $"現示：{(phase == SignalPhase.NorthSouth ? "南北青" : "東西青")} / {stage}");
-            GUI.Label(new Rect(x, y + 164 * scale, w, 28 * scale), $"交差点内・接近中：{sheep.Count} 頭");
-            GUI.Label(new Rect(x, y + 194 * scale, w, 28 * scale), $"通過：{score} 頭（車道 {completedVehicles} / 横断歩道 {completedPedestrians}）");
-            GUI.Label(new Rect(x, y + 224 * scale, w, 28 * scale),
+            GUI.Label(new Rect(xPanel, yPanel, panelWidth, 32 * scale), "SHEEP CROSSING");
+            GUI.Label(new Rect(xPanel, yPanel + 38 * scale, panelWidth, 28 * scale), $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
+            GUI.Label(new Rect(xPanel, yPanel + 70 * scale, panelWidth, 28 * scale), $"シミュレーション  {simulationElapsed:F1} / {DurationSimulation:F0} 秒");
+            GUI.Label(new Rect(xPanel, yPanel + 102 * scale, panelWidth, 28 * scale), $"モード：{(mode == SignalMode.Manual ? "手動" : "自動")}");
+            GUI.Label(new Rect(xPanel, yPanel + 132 * scale, panelWidth, 28 * scale), $"現示：{(phase == SignalPhase.NorthSouth ? "南北青" : "東西青")} / {stage}");
+            GUI.Label(new Rect(xPanel, yPanel + 164 * scale, panelWidth, 28 * scale), $"交差点内・接近中：{sheep.Count} 頭");
+            GUI.Label(new Rect(xPanel, yPanel + 194 * scale, panelWidth, 28 * scale), $"通過：{score} 頭（車道 {completedVehicles} / 横断歩道 {completedPedestrians}）");
+            GUI.Label(new Rect(xPanel, yPanel + 224 * scale, panelWidth, 28 * scale),
                 $"事故：{accidentCount} 件（車両 {accidentVehicleCount} / 歩行者 {accidentPedestrianCount} 頭退場）");
-            if (GUI.Button(new Rect(x, y + 265 * scale, w, 48 * scale), "現示切替（手動モード）")) ManualToggle();
-            if (GUI.Button(new Rect(x, y + 322 * scale, w, 48 * scale), "全赤 → 自動モード")) ReturnToAutomatic();
-            if (finished)
-                GUI.Label(new Rect(x, y + 390 * scale, w, 70 * scale),
-                    $"終了\n通過羊数：{score}\n事故：{accidentCount} 件");
+            if (GUI.Button(new Rect(xPanel, yPanel + 265 * scale, panelWidth, 48 * scale), "現示切替（手動モード）")) ManualToggle();
+            if (GUI.Button(new Rect(xPanel, yPanel + 322 * scale, panelWidth, 48 * scale), "全赤 → 自動モード")) ReturnToAutomatic();
             GUI.color = previousColor;
         }
 
