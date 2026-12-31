@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d87db357318ccb42b8e5beb1610d881, type: 3}
+  m_Name: TrafficConfig
+  m_EditorClassIdentifier: Assembly-CSharp::SheepCrossing.Configuration.TrafficConfig
+  routeSettings:
+  - route: 0
+    spawnRatePerSimulationSecond: 0.12
+  - route: 1
+    spawnRatePerSimulationSecond: 0.12
+  - route: 2
+    spawnRatePerSimulationSecond: 0.12
+  - route: 3
+    spawnRatePerSimulationSecond: 0.12
+  - route: 4
+    spawnRatePerSimulationSecond: 0.1
+  - route: 5
+    spawnRatePerSimulationSecond: 0.1
+  - route: 6
+    spawnRatePerSimulationSecond: 0.1
+  - route: 7
+    spawnRatePerSimulationSecond: 0.1
+  - route: 8
+    spawnRatePerSimulationSecond: 0.1
+  - route: 9
+    spawnRatePerSimulationSecond: 0.1
+  - route: 10
+    spawnRatePerSimulationSecond: 0.1
+  - route: 11
+    spawnRatePerSimulationSecond: 0.1
+  - route: 12
+    spawnRatePerSimulationSecond: 0.1
+  - route: 13
+    spawnRatePerSimulationSecond: 0.1
+  - route: 14
+    spawnRatePerSimulationSecond: 0.1
+  - route: 15
+    spawnRatePerSimulationSecond: 0.1
+  - route: 16
+    spawnRatePerSimulationSecond: 0.1
+  - route: 17
+    spawnRatePerSimulationSecond: 0.1
+  - route: 18
+    spawnRatePerSimulationSecond: 0.1
+  - route: 19
+    spawnRatePerSimulationSecond: 0.1
+  maxConcurrentSheep: 36
+  demandVariationRatio: 0.2
+  demandChangeEvents: 2
+  useFixedRandomSeed: 1
+  randomSeed: 12345

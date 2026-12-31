@@ -1,0 +1,503 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using SheepCrossing.Configuration;
+using SheepCrossing.Geometry;
+
+namespace SheepCrossing.Runtime
+{
+    public enum SignalMode { Automatic, Manual }
+    public enum SignalPhase { NorthSouth, EastWest }
+    public enum SignalAspect { Red, Yellow, Green }
+    public enum SignalStage { Green, PedestrianClearance, Yellow, AllRed, ManualReturnAllRed }
+
+    /// <summary>Phase 2 runtime: fixed-step simulation, signals, demand generation and simple sheep rendering.</summary>
+    public sealed class Phase2RuntimeController : MonoBehaviour
+    {
+        private sealed class Sheep
+        {
+            public GameObject gameObject;
+            public RouteMarker route;
+            public float distance;
+            public float speed;
+            public Vector3[] points;
+            public float[] cumulativeLengths;
+            public float[] stopDistances;
+            public SignalGroup[] crossingGroups;
+            public SheepInspectorState inspectorState;
+            public bool pedestrianCrossingCommitted;
+            public int pedestrianLegIndex;
+            public bool completed;
+        }
+
+        private sealed class RouteDemand
+        {
+            public RouteMarker marker;
+            public float nextSpawn;
+            public float multiplier = 1f;
+        }
+
+        private SceneConfigReferences config;
+        private readonly List<Sheep> sheep = new List<Sheep>();
+        private readonly List<RouteDemand> demands = new List<RouteDemand>();
+        private System.Random random;
+        private Texture2D sheepTexture;
+        private Sprite sheepSprite;
+        private float realElapsed;
+        private float simulationElapsed;
+        private float accumulator;
+        private float signalElapsed;
+        private float demandElapsed;
+        private int demandChangesDone;
+        private int score;
+        private int completedVehicles;
+        private int completedPedestrians;
+        private bool finished;
+        private bool initialized;
+
+        private SignalMode mode = SignalMode.Automatic;
+        private SignalPhase phase = SignalPhase.NorthSouth;
+        private SignalStage stage = SignalStage.Green;
+        private float stageElapsed;
+        private SignalPhase phaseAfterAllRed = SignalPhase.EastWest;
+
+        private float DurationReal => config != null && config.game != null ? config.game.gameDurationRealSeconds : 60f;
+        private float TimeScale => config != null && config.game != null ? config.game.gameTimeScale : 3f;
+        private float Step => config != null && config.game != null ? config.game.simulationStepSeconds : 0.05f;
+
+        private void Start()
+        {
+            config = FindObjectOfType<SceneConfigReferences>();
+            if (config == null || config.game == null || config.signals == null || config.traffic == null)
+            {
+                Debug.LogError("Phase 2: configuration references are missing. Regenerate MainScene using the Phase 2 project.");
+                enabled = false;
+                return;
+            }
+            int seed = config.traffic.useFixedRandomSeed ? config.traffic.randomSeed : Environment.TickCount;
+            random = new System.Random(seed);
+            BuildDemands();
+            BuildSheepSprite();
+            initialized = true;
+        }
+
+        private void Update()
+        {
+            if (!initialized || finished) return;
+            float dt = Time.unscaledDeltaTime;
+            realElapsed += dt;
+            if (realElapsed >= DurationReal)
+            {
+                realElapsed = DurationReal;
+                finished = true;
+                return;
+            }
+            accumulator += dt * TimeScale;
+            while (accumulator >= Step)
+            {
+                SimulateStep(Step);
+                accumulator -= Step;
+                if (finished) break;
+            }
+        }
+
+        private void BuildDemands()
+        {
+            RouteMarker[] markers = FindObjectsOfType<RouteMarker>();
+            Array routeIds = Enum.GetValues(typeof(RouteId));
+            foreach (RouteId id in routeIds)
+            {
+                RouteMarker marker = markers.FirstOrDefault(m => m.routeId == id);
+                if (marker == null) continue;
+                RouteSpawnSetting setting = config.traffic.routeSettings == null ? null :
+                    config.traffic.routeSettings.FirstOrDefault(x => x != null && x.route == id);
+                float rate = setting == null ? 0f : Mathf.Max(0f, setting.spawnRatePerSimulationSecond);
+                demands.Add(new RouteDemand { marker = marker, nextSpawn = NextInterval(rate) });
+            }
+        }
+
+        private float NextInterval(float rate)
+        {
+            if (rate <= 0f) return float.PositiveInfinity;
+            double u = Math.Max(1e-9, random.NextDouble());
+            return (float)(-Math.Log(u) / rate);
+        }
+
+        private void BuildSheepSprite()
+        {
+            const int size = 32;
+            sheepTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            sheepTexture.filterMode = FilterMode.Bilinear;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - size * 0.5f) / (size * 0.48f);
+                float dy = (y + 0.5f - size * 0.5f) / (size * 0.42f);
+                bool body = dx * dx + dy * dy <= 1f;
+                sheepTexture.SetPixel(x, y, body ? new Color(0.96f, 0.94f, 0.86f, 1f) : Color.clear);
+            }
+            sheepTexture.Apply();
+            sheepSprite = Sprite.Create(sheepTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        private void SimulateStep(float dt)
+        {
+            simulationElapsed += dt;
+            UpdateSignals(dt);
+            UpdateDemand(dt);
+            SpawnSheep();
+            MoveSheep(dt);
+        }
+
+        private void UpdateSignals(float dt)
+        {
+            if (mode == SignalMode.Manual) return;
+            stageElapsed += dt;
+            float green = Mathf.Max(0f, (config.signals.cycleLengthSeconds -
+                2f * (config.signals.pedestrianRedClearanceDelaySeconds + config.signals.vehicleYellowSeconds + config.signals.allRedSeconds)) * 0.5f);
+            switch (stage)
+            {
+                case SignalStage.Green:
+                    if (stageElapsed >= green) SetStage(SignalStage.PedestrianClearance);
+                    break;
+                case SignalStage.PedestrianClearance:
+                    if (stageElapsed >= config.signals.pedestrianRedClearanceDelaySeconds) SetStage(SignalStage.Yellow);
+                    break;
+                case SignalStage.Yellow:
+                    if (stageElapsed >= config.signals.vehicleYellowSeconds) SetStage(SignalStage.AllRed);
+                    break;
+                case SignalStage.AllRed:
+                    if (stageElapsed >= config.signals.allRedSeconds)
+                    {
+                        phase = phase == SignalPhase.NorthSouth ? SignalPhase.EastWest : SignalPhase.NorthSouth;
+                        SetStage(SignalStage.Green);
+                    }
+                    break;
+                case SignalStage.ManualReturnAllRed:
+                    if (stageElapsed >= config.signals.manualToAutoAllRedSeconds)
+                    {
+                        phase = phaseAfterAllRed;
+                        SetStage(SignalStage.Green);
+                    }
+                    break;
+            }
+        }
+
+        private void SetStage(SignalStage value) { stage = value; stageElapsed = 0f; }
+
+        private void UpdateDemand(float dt)
+        {
+            if (demandChangesDone >= config.traffic.demandChangeEvents) return;
+            demandElapsed += dt;
+            float interval = DurationSimulation / Mathf.Max(1, config.traffic.demandChangeEvents + 1);
+            if (demandElapsed >= interval * (demandChangesDone + 1))
+            {
+                foreach (RouteDemand d in demands)
+                    d.multiplier = 1f + ((float)random.NextDouble() * 2f - 1f) * config.traffic.demandVariationRatio;
+                demandChangesDone++;
+            }
+        }
+
+        private float DurationSimulation => DurationReal * TimeScale;
+
+        private void SpawnSheep()
+        {
+            int cap = Mathf.Max(1, config.traffic.maxConcurrentSheep);
+            foreach (RouteDemand d in demands)
+            {
+                if (sheep.Count >= cap) break;
+                float rate = GetRate(d.marker.routeId) * d.multiplier;
+                if (rate <= 0f) continue;
+                if (simulationElapsed >= d.nextSpawn)
+                {
+                    Spawn(d.marker);
+                    d.nextSpawn = simulationElapsed + NextInterval(rate);
+                }
+            }
+        }
+
+        private float GetRate(RouteId id)
+        {
+            RouteSpawnSetting setting = config.traffic.routeSettings == null ? null :
+                config.traffic.routeSettings.FirstOrDefault(x => x != null && x.route == id);
+            return setting == null ? 0f : setting.spawnRatePerSimulationSecond;
+        }
+
+        private void Spawn(RouteMarker marker)
+        {
+            Vector3[] points = marker.isCompositePedestrianTrip
+                ? new[] { marker.startPoint, marker.stopLinePoint, marker.cornerPoint,
+                          marker.secondStopLinePoint, marker.exitPoint }
+                : new[] { marker.startPoint, marker.stopLinePoint, marker.exitPoint };
+            float[] cumulative = new float[points.Length];
+            for (int i = 1; i < points.Length; i++)
+                cumulative[i] = cumulative[i - 1] + Vector3.Distance(points[i - 1], points[i]);
+            float total = cumulative[cumulative.Length - 1];
+            if (total < 0.01f) return;
+            float[] stopDistances = marker.isCompositePedestrianTrip
+                ? new[] { cumulative[1], cumulative[2] }
+                : new[] { cumulative[1] };
+            SignalGroup[] crossingGroups = marker.isCompositePedestrianTrip
+                ? new[] { marker.signalGroup, marker.secondSignalGroup }
+                : new[] { marker.signalGroup };
+            bool vehicle = marker.participantType == ParticipantType.Vehicle;
+            GameObject go = new GameObject("Sheep_" + marker.routeId);
+            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sprite = sheepSprite;
+            renderer.color = vehicle ? new Color(0.97f, 0.91f, 0.78f) : new Color(0.88f, 0.93f, 1f);
+            renderer.sortingOrder = 20;
+            float scale = vehicle ? 0.22f : 0.16f;
+            go.transform.localScale = new Vector3(scale, scale, 1f);
+            go.transform.position = marker.startPoint;
+            SheepInspectorState inspectorState = go.AddComponent<SheepInspectorState>();
+            sheep.Add(new Sheep
+            {
+                gameObject = go, route = marker, distance = 0f,
+                speed = 0f, points = points, cumulativeLengths = cumulative,
+                stopDistances = stopDistances, crossingGroups = crossingGroups,
+                inspectorState = inspectorState
+            });
+        }
+
+        private void MoveSheep(float dt)
+        {
+            // Process front-most sheep first so each route naturally forms a queue.
+            foreach (RouteDemand demand in demands)
+            {
+                List<Sheep> lane = sheep.Where(s => s.route == demand.marker && !s.completed)
+                    .OrderByDescending(s => s.distance).ToList();
+                float aheadDistance = float.PositiveInfinity;
+                foreach (Sheep s in lane)
+                {
+                    bool vehicle = s.route.participantType == ParticipantType.Vehicle;
+                    float desired = vehicle ? config.game.vehicleSheepSpeed : config.game.pedestrianSheepSpeed;
+                    float targetSpeed = desired;
+                    float acceleration = vehicle ? config.game.vehicleSheepAcceleration : config.game.pedestrianSheepAcceleration;
+                    float totalLength = s.cumulativeLengths[s.cumulativeLengths.Length - 1];
+                    float limit = totalLength;
+                    int signalIndex;
+                    SignalGroup currentGroup;
+                    SignalAspect aspect;
+                    SheepMotionState motionState = SheepMotionState.Moving;
+                    string stopReason = "None";
+
+                    if (vehicle)
+                    {
+                        signalIndex = 0;
+                        while (signalIndex < s.stopDistances.Length &&
+                               s.distance > s.stopDistances[signalIndex] + 0.001f)
+                            signalIndex++;
+                        currentGroup = signalIndex < s.crossingGroups.Length
+                            ? s.crossingGroups[signalIndex] : s.route.signalGroup;
+                        aspect = signalIndex < s.crossingGroups.Length
+                            ? GetAspect(currentGroup) : SignalAspect.Green;
+                        if (aspect == SignalAspect.Yellow) desired *= 0.45f;
+                        targetSpeed = desired;
+                        if (aspect == SignalAspect.Red && signalIndex < s.stopDistances.Length)
+                        {
+                            limit = s.stopDistances[signalIndex];
+                            motionState = SheepMotionState.WaitingForVehicleSignal;
+                            stopReason = "Vehicle signal is red";
+                            targetSpeed = 0f;
+                        }
+                    }
+                    else
+                    {
+                        // Pedestrian legs are: start -> corner/exit. Midpoints are geometry
+                        // waypoints only; they are never signal stop lines.
+                        int legCount = s.route.isCompositePedestrianTrip ? 2 : 1;
+                        float[] legEnds = s.route.isCompositePedestrianTrip
+                            ? new[] { s.cumulativeLengths[2], totalLength }
+                            : new[] { totalLength };
+                        signalIndex = Mathf.Clamp(s.pedestrianLegIndex, 0, legCount - 1);
+                        currentGroup = s.crossingGroups[signalIndex];
+                        aspect = GetAspect(currentGroup);
+                        float legEnd = legEnds[signalIndex];
+
+                        if (!s.pedestrianCrossingCommitted)
+                        {
+                            // A pedestrian waits only before entering a crossing, or at the
+                            // corner between two crossings. Once committed, red cannot stop it.
+                            if (aspect == SignalAspect.Red)
+                            {
+                                limit = signalIndex == 0 ? 0f : s.cumulativeLengths[2];
+                                motionState = signalIndex == 0
+                                    ? SheepMotionState.WaitingForPedestrianSignal
+                                    : SheepMotionState.WaitingAtCornerForSecondCrossing;
+                                stopReason = signalIndex == 0
+                                    ? "Waiting before entering first crosswalk (red)"
+                                    : "Waiting at corner for second crosswalk (red)";
+                                targetSpeed = 0f;
+                            }
+                            else
+                            {
+                                s.pedestrianCrossingCommitted = true;
+                            }
+                        }
+
+                        if (s.pedestrianCrossingCommitted)
+                        {
+                            // Finish the current crosswalk even if its signal changes to red.
+                            limit = legEnd;
+                            if (aspect == SignalAspect.Yellow) targetSpeed = desired * 0.45f;
+                        }
+                    }
+
+                    if (!float.IsPositiveInfinity(aheadDistance))
+                    {
+                        float followingLimit = aheadDistance - config.game.minimumFollowingGap;
+                        if (followingLimit < limit)
+                        {
+                            limit = Mathf.Max(s.distance, followingLimit);
+                            motionState = SheepMotionState.FollowingAnotherSheep;
+                            stopReason = "Following gap";
+                            targetSpeed = 0f;
+                        }
+                    }
+
+                    s.speed = Mathf.MoveTowards(s.speed, targetSpeed, acceleration * dt);
+                    float next = Mathf.Min(limit, s.distance + s.speed * dt);
+                    if (next < s.distance) next = s.distance;
+                    s.distance = next;
+
+                    if (!vehicle && s.pedestrianCrossingCommitted)
+                    {
+                        float legEnd = s.route.isCompositePedestrianTrip && s.pedestrianLegIndex == 0
+                            ? s.cumulativeLengths[2] : totalLength;
+                        if (s.distance >= legEnd - 0.001f)
+                        {
+                            if (s.route.isCompositePedestrianTrip && s.pedestrianLegIndex == 0)
+                            {
+                                // Arrived at the corner: the next crossing requires its own green.
+                                s.pedestrianLegIndex = 1;
+                                s.pedestrianCrossingCommitted = false;
+                                s.speed = 0f;
+                                motionState = SheepMotionState.WaitingAtCornerForSecondCrossing;
+                                stopReason = "At corner; checking second-crosswalk signal";
+                            }
+                            else if (!s.route.isCompositePedestrianTrip)
+                            {
+                                s.completed = true;
+                                motionState = SheepMotionState.Completed;
+                                stopReason = "Crosswalk completed";
+                            }
+                        }
+                    }
+
+                    if (s.distance >= totalLength - 0.001f)
+                    {
+                        s.distance = totalLength;
+                        s.completed = true;
+                        motionState = SheepMotionState.Completed;
+                        stopReason = "Route completed";
+                    }
+
+                    aheadDistance = s.distance;
+                    s.gameObject.transform.position = PositionOnRoute(s, s.distance);
+                    s.inspectorState.UpdateSnapshot(
+                        s.route.routeId, s.route.participantType, s.distance, s.speed,
+                        totalLength, s.pedestrianLegIndex + 1, s.pedestrianCrossingCommitted,
+                        currentGroup, aspect, motionState, stopReason);
+                }
+            }
+            for (int i = sheep.Count - 1; i >= 0; i--)
+            {
+                Sheep s = sheep[i];
+                if (!s.completed) continue;
+                if (s.route.participantType == ParticipantType.Vehicle) completedVehicles++;
+                else completedPedestrians++;
+                score++;
+                Destroy(s.gameObject);
+                sheep.RemoveAt(i);
+            }
+        }
+
+        private Vector3 PositionOnRoute(Sheep s, float distance)
+        {
+            for (int i = 1; i < s.points.Length; i++)
+            {
+                if (distance <= s.cumulativeLengths[i] + 0.0001f)
+                {
+                    float segmentLength = s.cumulativeLengths[i] - s.cumulativeLengths[i - 1];
+                    float t = segmentLength <= 0.001f ? 1f :
+                        (distance - s.cumulativeLengths[i - 1]) / segmentLength;
+                    return Vector3.Lerp(s.points[i - 1], s.points[i], Mathf.Clamp01(t));
+                }
+            }
+            return s.points[s.points.Length - 1];
+        }
+
+        private SignalAspect GetAspect(SignalGroup group)
+        {
+            if (stage == SignalStage.AllRed || stage == SignalStage.ManualReturnAllRed) return SignalAspect.Red;
+            bool ns = phase == SignalPhase.NorthSouth;
+            bool vehicleGreen = group == SignalGroup.VehicleNorthSouth ? ns :
+                group == SignalGroup.VehicleEastWest ? !ns : false;
+            bool pedestrianGreen = group == SignalGroup.PedestrianNorthSouthCrossings ? !ns :
+                group == SignalGroup.PedestrianEastWestCrossings ? ns : false;
+            if (stage == SignalStage.Green)
+                return vehicleGreen || pedestrianGreen ? SignalAspect.Green : SignalAspect.Red;
+            if (stage == SignalStage.PedestrianClearance)
+                return vehicleGreen ? SignalAspect.Green : SignalAspect.Red;
+            if (stage == SignalStage.Yellow)
+                return vehicleGreen ? SignalAspect.Yellow : SignalAspect.Red;
+            return SignalAspect.Red;
+        }
+
+        public void ManualToggle()
+        {
+            if (!initialized || finished) return;
+            phase = phase == SignalPhase.NorthSouth ? SignalPhase.EastWest : SignalPhase.NorthSouth;
+            mode = SignalMode.Manual;
+            SetStage(SignalStage.Green);
+        }
+
+        public void ReturnToAutomatic()
+        {
+            if (!initialized || finished) return;
+            mode = SignalMode.Automatic;
+            phaseAfterAllRed = phase == SignalPhase.NorthSouth ? SignalPhase.EastWest : SignalPhase.NorthSouth;
+            SetStage(SignalStage.ManualReturnAllRed);
+        }
+
+        private void OnGUI()
+        {
+            if (!initialized) return;
+            float sx = Screen.width / 1280f;
+            float sy = Screen.height / 720f;
+            float scale = Mathf.Min(sx, sy);
+            float x = Screen.width * 0.715f;
+            float y = Screen.height * 0.08f;
+            float w = Screen.width * 0.26f;
+            GUI.skin.label.fontSize = Mathf.RoundToInt(18 * scale);
+            GUI.skin.button.fontSize = Mathf.RoundToInt(17 * scale);
+            GUI.skin.label.normal.textColor = Color.white;
+            GUI.skin.label.hover.textColor = Color.white;
+            GUI.skin.label.active.textColor = Color.white;
+            GUI.skin.label.focused.textColor = Color.white;
+            Color previousColor = GUI.color;
+            GUI.color = new Color(0.10f, 0.13f, 0.14f, 0.96f);
+            GUI.Box(new Rect(x - 12f * scale, y - 12f * scale,
+                w + 24f * scale, 430f * scale), GUIContent.none);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(x, y, w, 32 * scale), "SHEEP CROSSING");
+            GUI.Label(new Rect(x, y + 38 * scale, w, 28 * scale), $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
+            GUI.Label(new Rect(x, y + 70 * scale, w, 28 * scale), $"シミュレーション  {simulationElapsed:F1} / {DurationSimulation:F0} 秒");
+            GUI.Label(new Rect(x, y + 102 * scale, w, 28 * scale), $"モード：{(mode == SignalMode.Manual ? "手動" : "自動")}");
+            GUI.Label(new Rect(x, y + 132 * scale, w, 28 * scale), $"現示：{(phase == SignalPhase.NorthSouth ? "南北青" : "東西青")} / {stage}");
+            GUI.Label(new Rect(x, y + 164 * scale, w, 28 * scale), $"交差点内・接近中：{sheep.Count} 頭");
+            GUI.Label(new Rect(x, y + 194 * scale, w, 28 * scale), $"通過：{score} 頭（車道 {completedVehicles} / 横断歩道 {completedPedestrians}）");
+            if (GUI.Button(new Rect(x, y + 245 * scale, w, 48 * scale), "現示切替（手動モード）")) ManualToggle();
+            if (GUI.Button(new Rect(x, y + 302 * scale, w, 48 * scale), "全赤 → 自動モード")) ReturnToAutomatic();
+            if (finished)
+                GUI.Label(new Rect(x, y + 370 * scale, w, 70 * scale), $"終了\n通過羊数：{score}");
+            GUI.color = previousColor;
+        }
+
+        private void OnDestroy()
+        {
+            if (sheepTexture != null) Destroy(sheepTexture);
+        }
+    }
+}

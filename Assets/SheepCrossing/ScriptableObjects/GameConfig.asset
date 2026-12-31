@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4a3c6c8e40b1c84a89198197762dc38, type: 3}
+  m_Name: GameConfig
+  m_EditorClassIdentifier: Assembly-CSharp::SheepCrossing.Configuration.GameConfig
+  gameDurationRealSeconds: 60
+  gameTimeScale: 3
+  simulationStepSeconds: 0.05
+  vehicleSheepSpeed: 3.2
+  pedestrianSheepSpeed: 1.25
+  vehicleSheepAcceleration: 5
+  pedestrianSheepAcceleration: 2
+  minimumFollowingGap: 0.55
+  gameViewportWidthRatio: 0.7

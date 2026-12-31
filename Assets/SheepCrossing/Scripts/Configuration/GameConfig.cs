@@ -1,0 +1,23 @@
+using UnityEngine;
+
+namespace SheepCrossing.Configuration
+{
+    [CreateAssetMenu(fileName = "GameConfig", menuName = "Sheep Crossing/Game Config")]
+    public sealed class GameConfig : ScriptableObject
+    {
+        [Header("Game duration (real time) and simulation") ]
+        [Min(1f)] public float gameDurationRealSeconds = 60f;
+        [Min(0.1f)] public float gameTimeScale = 3f;
+        [Min(0.001f)] public float simulationStepSeconds = 0.05f;
+
+        [Header("Sheep movement (world units / simulation second)")]
+        [Min(0.1f)] public float vehicleSheepSpeed = 3.2f;
+        [Min(0.1f)] public float pedestrianSheepSpeed = 1.25f;
+        [Min(0.1f)] public float vehicleSheepAcceleration = 5f;
+        [Min(0.1f)] public float pedestrianSheepAcceleration = 2f;
+        [Min(0.05f)] public float minimumFollowingGap = 0.55f;
+
+        [Header("Presentation")]
+        [Range(0.5f, 0.9f)] public float gameViewportWidthRatio = 0.70f;
+    }
+}
