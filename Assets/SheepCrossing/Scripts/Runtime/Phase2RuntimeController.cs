@@ -577,6 +577,7 @@ namespace SheepCrossing.Runtime
                     else accidentPedestrianCount++;
                     if (bVehicle) accidentVehicleCount++;
                     else accidentPedestrianCount++;
+                    break; // Each sheep can belong to only one accident event.
                 }
             }
         }
