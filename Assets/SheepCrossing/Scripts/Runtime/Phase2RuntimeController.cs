@@ -92,6 +92,7 @@ namespace SheepCrossing.Runtime
             BuildDemands();
             BuildSheepSprite();
             initialized = true;
+            UpdateSignalVisuals();
         }
 
         private void Update()
@@ -112,6 +113,7 @@ namespace SheepCrossing.Runtime
                 accumulator -= Step;
                 if (finished) break;
             }
+            UpdateSignalVisuals();
         }
 
         private void BuildDemands()
