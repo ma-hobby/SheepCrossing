@@ -82,6 +82,10 @@ namespace SheepCrossing.Runtime
         private float DurationReal => config != null && config.game != null ? config.game.gameDurationRealSeconds : 60f;
         private float TimeScale => config != null && config.game != null ? config.game.gameTimeScale : 3f;
         private float Step => config != null && config.game != null ? config.game.simulationStepSeconds : 0.05f;
+        // Converts real-world meters to the scene's world units using the configured lane width.
+        private float WorldUnitsPerMeter =>
+            config.geometry.laneWidthRatio * config.geometry.cameraShortSideWorldUnits /
+            Mathf.Max(0.001f, config.game.referenceLaneWidthMeters);
 
         private void Start()
         {
@@ -245,7 +249,7 @@ namespace SheepCrossing.Runtime
                     // Prevent a newly spawned vehicle from overlapping the vehicle already at the lane entrance.
                     if (d.marker.participantType == ParticipantType.Vehicle &&
                         sheep.Any(s => s.route == d.marker && !s.completed &&
-                            s.distance < config.game.minimumFollowingGap + 0.22f))
+                            s.distance < config.game.minimumFollowingGap * WorldUnitsPerMeter + 0.22f))
                     {
                         d.nextSpawn = simulationElapsed + Step;
                         continue;
@@ -345,15 +349,16 @@ namespace SheepCrossing.Runtime
                 foreach (Sheep s in lane)
                 {
                     bool vehicle = s.route.participantType == ParticipantType.Vehicle;
-                    float desiredSpeed = vehicle
+                    // Inspector values use km/h, meters and m/s²; simulation uses world units and seconds.
+                    float desiredSpeed = (vehicle
                         ? config.game.vehicleSheepSpeed
-                        : config.game.pedestrianSheepSpeed;
-                    float acceleration = vehicle
+                        : config.game.pedestrianSheepSpeed) / 3.6f * WorldUnitsPerMeter;
+                    float acceleration = (vehicle
                         ? config.game.vehicleSheepAcceleration
-                        : config.game.pedestrianSheepAcceleration;
-                    float deceleration = vehicle
+                        : config.game.pedestrianSheepAcceleration) * WorldUnitsPerMeter;
+                    float deceleration = (vehicle
                         ? config.game.vehicleDeceleration
-                        : acceleration;
+                        : config.game.pedestrianSheepAcceleration) * WorldUnitsPerMeter;
 
                     float totalLength = s.cumulativeLengths[s.cumulativeLengths.Length - 1];
                     float limit = totalLength;
@@ -489,7 +494,7 @@ namespace SheepCrossing.Runtime
                     if (vehicle && !float.IsPositiveInfinity(aheadDistance))
                     {
                         float gap = aheadDistance - s.distance;
-                        float minimumGap = config.game.minimumFollowingGap;
+                        float minimumGap = config.game.minimumFollowingGap * WorldUnitsPerMeter;
                         float availableGap = Mathf.Max(0f, gap - minimumGap);
                         float safeSpeed = Mathf.Sqrt(Mathf.Max(0f,
                             aheadSpeed * aheadSpeed + 2f * deceleration * availableGap));
@@ -512,7 +517,7 @@ namespace SheepCrossing.Runtime
                     }
                     else if (!vehicle && !float.IsPositiveInfinity(aheadDistance))
                     {
-                        float followingLimit = aheadDistance - config.game.minimumFollowingGap;
+                        float followingLimit = aheadDistance - config.game.minimumFollowingGap * WorldUnitsPerMeter;
                         if (followingLimit < limit)
                         {
                             limit = Mathf.Max(s.distance, followingLimit);
