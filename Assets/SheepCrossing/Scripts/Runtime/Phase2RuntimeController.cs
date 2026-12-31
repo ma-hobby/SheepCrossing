@@ -139,6 +139,9 @@ namespace SheepCrossing.Runtime
         private void BuildSheepSprite()
         {
             const int size = 32;
+            sheepSprite = Resources.Load<Sprite>("SheepCrossing/Art/Generated/SheepPlaceholder");
+            if (sheepSprite != null) return;
+
             sheepTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             sheepTexture.filterMode = FilterMode.Bilinear;
             for (int y = 0; y < size; y++)
@@ -708,6 +711,52 @@ namespace SheepCrossing.Runtime
                 }
             }
             return s.points[s.points.Length - 1];
+        }
+
+
+        private void UpdateSignalVisuals()
+        {
+            SetVehicleSignalVisual("VehicleSignal_North", SignalGroup.VehicleNorthSouth);
+            SetVehicleSignalVisual("VehicleSignal_South", SignalGroup.VehicleNorthSouth);
+            SetVehicleSignalVisual("VehicleSignal_East", SignalGroup.VehicleEastWest);
+            SetVehicleSignalVisual("VehicleSignal_West", SignalGroup.VehicleEastWest);
+
+            SetPedSignalVisual("PedSignal_North_EastEnd", SignalGroup.PedestrianNorthSouthCrossings);
+            SetPedSignalVisual("PedSignal_North_WestEnd", SignalGroup.PedestrianNorthSouthCrossings);
+            SetPedSignalVisual("PedSignal_South_EastEnd", SignalGroup.PedestrianNorthSouthCrossings);
+            SetPedSignalVisual("PedSignal_South_WestEnd", SignalGroup.PedestrianNorthSouthCrossings);
+            SetPedSignalVisual("PedSignal_East_NorthEnd", SignalGroup.PedestrianEastWestCrossings);
+            SetPedSignalVisual("PedSignal_East_SouthEnd", SignalGroup.PedestrianEastWestCrossings);
+            SetPedSignalVisual("PedSignal_West_NorthEnd", SignalGroup.PedestrianEastWestCrossings);
+            SetPedSignalVisual("PedSignal_West_SouthEnd", SignalGroup.PedestrianEastWestCrossings);
+        }
+
+        private void SetVehicleSignalVisual(string headName, SignalGroup group)
+        {
+            Transform head = GameObject.Find(headName)?.transform;
+            if (head == null) return;
+            SignalAspect aspect = GetAspect(group);
+            SetLamp(head, "Lamp_Red", aspect == SignalAspect.Red, new Color(1f, 0.12f, 0.10f));
+            SetLamp(head, "Lamp_Yellow", aspect == SignalAspect.Yellow, new Color(1f, 0.72f, 0.08f));
+            SetLamp(head, "Lamp_Green", aspect == SignalAspect.Green, new Color(0.10f, 0.95f, 0.25f));
+        }
+
+        private void SetPedSignalVisual(string headName, SignalGroup group)
+        {
+            Transform head = GameObject.Find(headName)?.transform;
+            if (head == null) return;
+            bool walk = GetAspect(group) == SignalAspect.Green;
+            SetLamp(head, "Lamp_Stop", !walk, new Color(1f, 0.12f, 0.10f));
+            SetLamp(head, "Lamp_Walk", walk, new Color(0.10f, 0.95f, 0.25f));
+        }
+
+        private static void SetLamp(Transform head, string lampName, bool on, Color litColor)
+        {
+            Transform lamp = head.Find(lampName);
+            if (lamp == null) return;
+            SpriteRenderer renderer = lamp.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+            renderer.color = on ? litColor : litColor * 0.20f;
         }
 
         private SignalAspect GetAspect(SignalGroup group)
