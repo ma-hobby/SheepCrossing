@@ -23,4 +23,8 @@ MonoBehaviour:
   vehicleDeceleration: 3
   vehiclePedestrianYieldProbability: 0.5
   vehicleFollowingTimeHeadway: 1.5
+  referenceLaneWidthMeters: 3
+  vehicleWidthLaneRatio: 0.6
+  vehicleLengthWidthRatio: 2
+  pedestrianSizeMeters: 0.6
   gameViewportWidthRatio: 0.7
