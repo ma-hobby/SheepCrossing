@@ -48,7 +48,7 @@ TextureImporter:
   compressionQuality: 50
   spriteMode: 2
   spriteExtrude: 1
-  spriteMeshType: 1
+  spriteMeshType: 0
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
   spritePixelsToUnits: 100
@@ -113,16 +113,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: -1
       bones: []
       spriteID: 49a234a1848812ae0800000000000000
@@ -143,16 +135,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: 0
       bones: []
       spriteID: 6baf9dfdbcdf68e42b6182bf81dd6dd1
@@ -173,16 +157,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: 0
       bones: []
       spriteID: fb9a08e3af8e07946881f2c42f3b1bee
@@ -203,16 +179,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: 0
       bones: []
       spriteID: 809daec1c0c46b74cb9efd57b4b4f684
@@ -233,16 +201,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: 0
       bones: []
       spriteID: ea00fb70c7ceb9c479750316067dff3c
@@ -263,16 +223,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: 0
       bones: []
       spriteID: eefc927a2cd360c4f8cf561c8322062d
@@ -293,16 +245,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: 0
       bones: []
       spriteID: f7f1f197e87d5d342a711b9cae7c89de
@@ -323,16 +267,8 @@ TextureImporter:
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
       customData: 
-      outline:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
-      physicsShape:
-      - - {x: 0, y: -700}
-        - {x: 783.5, y: 0}
-        - {x: 0, y: 700}
-        - {x: -783.5, y: 0}
+      outline: []
+      physicsShape: []
       tessellationDetail: 0
       bones: []
       spriteID: 9fc5f1793ce6a7649a6e523b5f65cb37
