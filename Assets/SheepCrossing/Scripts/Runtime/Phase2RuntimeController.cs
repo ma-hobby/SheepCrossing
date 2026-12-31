@@ -652,6 +652,12 @@ namespace SheepCrossing.Runtime
 
                     if (!collided) continue;
 
+                    // A pedestrian brushing against a vehicle that has already crossed
+                    // the stop line and come to a complete stop is treated as obstruction,
+                    // not as a collision accident. Moving-vehicle impacts remain accidents.
+                    if (IsStoppedVehicleBeyondStopLine(a) && !bVehicle) continue;
+                    if (IsStoppedVehicleBeyondStopLine(b) && !aVehicle) continue;
+
                     a.accident = true;
                     b.accident = true;
                     accidentCount++;
@@ -662,6 +668,16 @@ namespace SheepCrossing.Runtime
                     break; // Each sheep can belong to only one accident event.
                 }
             }
+        }
+
+        private bool IsStoppedVehicleBeyondStopLine(Sheep vehicle)
+        {
+            return vehicle != null &&
+                vehicle.route.participantType == ParticipantType.Vehicle &&
+                vehicle.stopDistances != null &&
+                vehicle.stopDistances.Length > 0 &&
+                vehicle.distance > vehicle.stopDistances[0] + 0.01f &&
+                vehicle.speed <= 0.05f;
         }
 
         private static bool RectanglesOverlap(
@@ -866,7 +882,9 @@ namespace SheepCrossing.Runtime
             if (stage == SignalStage.Green)
                 return vehicleGreen || pedestrianGreen ? SignalAspect.Green : SignalAspect.Red;
             if (stage == SignalStage.PedestrianClearance)
-                return vehicleGreen ? SignalAspect.Green : SignalAspect.Red;
+                // Keep the non-conflicting pedestrian crossing green while only the
+                // crossing that conflicts with the active vehicle phase clears.
+                return vehicleGreen || pedestrianGreen ? SignalAspect.Green : SignalAspect.Red;
             if (stage == SignalStage.Yellow)
                 return vehicleGreen ? SignalAspect.Yellow : SignalAspect.Red;
             return SignalAspect.Red;
