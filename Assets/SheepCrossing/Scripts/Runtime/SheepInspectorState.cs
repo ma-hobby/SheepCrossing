@@ -10,6 +10,7 @@ namespace SheepCrossing.Runtime
         WaitingForVehicleSignal,
         WaitingAtCornerForSecondCrossing,
         FollowingAnotherSheep,
+        YieldingForPedestrians,
         Completed
     }
 
@@ -39,10 +40,15 @@ namespace SheepCrossing.Runtime
         [SerializeField] private SheepMotionState motionState;
         [SerializeField] private string stopReason;
 
+        [Header("Vehicle yielding (Phase 3)")]
+        [SerializeField] private bool yieldDecisionMade;
+        [SerializeField] private bool yieldingForPedestrians;
+
         public void UpdateSnapshot(
             RouteId route, ParticipantType participant, float distance, float speed,
             float totalLength, int leg, bool committed, SignalGroup signalGroup,
-            SignalAspect signalAspect, SheepMotionState state, string reason)
+            SignalAspect signalAspect, SheepMotionState state, string reason,
+            bool hasYieldDecision, bool isYielding)
         {
             routeId = route;
             participantType = participant;
@@ -56,6 +62,8 @@ namespace SheepCrossing.Runtime
             currentSignalAspect = signalAspect;
             motionState = state;
             stopReason = reason;
+            yieldDecisionMade = hasYieldDecision;
+            yieldingForPedestrians = isYielding;
         }
     }
 }
