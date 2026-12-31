@@ -18,6 +18,7 @@ namespace SheepCrossing.Runtime
         private sealed class Sheep
         {
             public GameObject gameObject;
+            public GameObject visualObject;
             public RouteMarker route;
             public float distance;
             public float speed;
@@ -49,6 +50,7 @@ namespace SheepCrossing.Runtime
         private System.Random random;
         private Texture2D sheepTexture;
         private Sprite sheepSprite;
+        private SheepSpriteSet directionalSprites;
         private float realElapsed;
         private float simulationElapsed;
         private float accumulator;
@@ -140,10 +142,12 @@ namespace SheepCrossing.Runtime
 
         private void BuildSheepSprite()
         {
-            const int size = 32;
+            directionalSprites = Resources.Load<SheepSpriteSet>(
+                "SheepCrossing/Art/SheepSpriteSet");
             sheepSprite = Resources.Load<Sprite>("SheepCrossing/Art/Generated/SheepPlaceholder");
             if (sheepSprite != null) return;
 
+            const int size = 32;
             sheepTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             sheepTexture.filterMode = FilterMode.Bilinear;
             for (int y = 0; y < size; y++)
@@ -268,16 +272,16 @@ namespace SheepCrossing.Runtime
                 : new[] { marker.signalGroup };
             bool vehicle = marker.participantType == ParticipantType.Vehicle;
             GameObject go = new GameObject("Sheep_" + marker.routeId);
-            SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
-            renderer.sprite = sheepSprite;
-            renderer.color = vehicle ? new Color(0.97f, 0.91f, 0.78f) : new Color(0.88f, 0.93f, 1f);
+            GameObject visual = new GameObject("DirectionalSprite");
+            SpriteRenderer renderer = visual.AddComponent<SpriteRenderer>();
             renderer.sortingOrder = 20;
+
+            float laneWidth = config.geometry.laneWidthRatio *
+                              config.geometry.cameraShortSideWorldUnits;
             if (vehicle)
             {
-                // Dimensions are configured in GameConfig and converted using the
-                // world-space width of one lane.
-                float laneWidth = config.geometry.laneWidthRatio *
-                                  config.geometry.cameraShortSideWorldUnits;
+                // Keep the collision root aligned to travel, but render the directional
+                // artwork independently so its authored screen orientation is not rotated.
                 float vehicleWidth = laneWidth * config.game.vehicleWidthLaneRatio;
                 float vehicleLength = vehicleWidth * config.game.vehicleLengthWidthRatio;
                 go.transform.localScale = new Vector3(vehicleWidth, vehicleLength, 1f);
@@ -287,24 +291,26 @@ namespace SheepCrossing.Runtime
             }
             else
             {
-                float laneWidth = config.geometry.laneWidthRatio *
-                                  config.geometry.cameraShortSideWorldUnits;
                 float pedestrianSize = laneWidth *
                     config.game.pedestrianSizeMeters /
                     Mathf.Max(0.1f, config.game.referenceLaneWidthMeters);
                 go.transform.localScale = new Vector3(pedestrianSize, pedestrianSize, 1f);
             }
+
             go.transform.position = marker.startPoint;
+            visual.transform.position = marker.startPoint;
             SheepInspectorState inspectorState = go.AddComponent<SheepInspectorState>();
-            sheep.Add(new Sheep
+            Sheep sheepState = new Sheep
             {
-                gameObject = go, route = marker, distance = 0f,
+                gameObject = go, visualObject = visual, route = marker, distance = 0f,
                 speed = 0f, points = points, cumulativeLengths = cumulative,
                 stopDistances = stopDistances, crossingGroups = crossingGroups,
                 inspectorState = inspectorState,
                 previousPosition = marker.startPoint,
                 previousRotation = go.transform.rotation
-            });
+            };
+            UpdateDirectionalSprite(sheepState, (points[1] - points[0]).normalized);
+            sheep.Add(sheepState);
         }
 
         private void MoveSheep(float dt)
@@ -537,6 +543,10 @@ namespace SheepCrossing.Runtime
                     aheadDistance = s.distance;
                     aheadSpeed = s.speed;
                     s.gameObject.transform.position = PositionOnRoute(s, s.distance);
+                    Vector3 travelDirection = GetDirectionOnRoute(s, s.distance);
+                    UpdateDirectionalSprite(s, travelDirection);
+                    if (s.visualObject != null)
+                        s.visualObject.transform.position = s.gameObject.transform.position;
                     s.inspectorState.UpdateSnapshot(
                         s.route.routeId, s.route.participantType, s.distance, s.speed,
                         totalLength, s.pedestrianLegIndex + 1, s.pedestrianCrossingCommitted,
@@ -553,6 +563,7 @@ namespace SheepCrossing.Runtime
                 if (s.accident)
                 {
                     if (s.gameObject != null) Destroy(s.gameObject);
+                    if (s.visualObject != null) Destroy(s.visualObject);
                     sheep.RemoveAt(i);
                     continue;
                 }
@@ -561,6 +572,7 @@ namespace SheepCrossing.Runtime
                 else completedPedestrians++;
                 score++;
                 Destroy(s.gameObject);
+                if (s.visualObject != null) Destroy(s.visualObject);
                 sheep.RemoveAt(i);
             }
         }
@@ -698,6 +710,63 @@ namespace SheepCrossing.Runtime
                 if (onCrosswalk) return true;
             }
             return false;
+        }
+
+        private Vector3 GetDirectionOnRoute(Sheep s, float distance)
+        {
+            for (int i = 1; i < s.points.Length; i++)
+            {
+                if (distance <= s.cumulativeLengths[i] + 0.0001f)
+                    return (s.points[i] - s.points[i - 1]).normalized;
+            }
+            return (s.points[s.points.Length - 1] -
+                    s.points[s.points.Length - 2]).normalized;
+        }
+
+        private void UpdateDirectionalSprite(Sheep s, Vector3 direction)
+        {
+            if (s.visualObject == null) return;
+            SpriteRenderer renderer = s.visualObject.GetComponent<SpriteRenderer>();
+            if (renderer == null) return;
+
+            bool vehicle = s.route.participantType == ParticipantType.Vehicle;
+            Sprite selected = null;
+            bool horizontal = Mathf.Abs(direction.x) > Mathf.Abs(direction.y);
+
+            if (vehicle && directionalSprites != null)
+            {
+                selected = horizontal
+                    ? (direction.x >= 0f ? directionalSprites.vehicleRight : directionalSprites.vehicleLeft)
+                    : (direction.y >= 0f ? directionalSprites.vehicleForward : directionalSprites.vehicleRear);
+            }
+            else if (!vehicle && directionalSprites != null)
+            {
+                selected = horizontal
+                    ? (direction.x >= 0f ? directionalSprites.pedestrianRight : directionalSprites.pedestrianLeft)
+                    : (direction.y >= 0f ? directionalSprites.pedestrianForward : directionalSprites.pedestrianRear);
+            }
+
+            renderer.sprite = selected != null ? selected : sheepSprite;
+            s.visualObject.transform.rotation = Quaternion.identity;
+
+            if (vehicle)
+            {
+                float laneWidth = config.geometry.laneWidthRatio *
+                                  config.geometry.cameraShortSideWorldUnits;
+                float width = laneWidth * config.game.vehicleWidthLaneRatio;
+                float length = width * config.game.vehicleLengthWidthRatio;
+                s.visualObject.transform.localScale = horizontal
+                    ? new Vector3(length, width, 1f)
+                    : new Vector3(width, length, 1f);
+            }
+            else
+            {
+                float laneWidth = config.geometry.laneWidthRatio *
+                                  config.geometry.cameraShortSideWorldUnits;
+                float size = laneWidth * config.game.pedestrianSizeMeters /
+                             Mathf.Max(0.1f, config.game.referenceLaneWidthMeters);
+                s.visualObject.transform.localScale = new Vector3(size, size, 1f);
+            }
         }
 
         private Vector3 PositionOnRoute(Sheep s, float distance)
