@@ -979,7 +979,7 @@ namespace SheepCrossing.Runtime
                 float top = y + 24f * scale;
                 GUI.Label(new Rect(left, top, width, line), "ゲーム終了 - RESULT");
                 GUI.Label(new Rect(left, top + line, width, line), $"総合スコア：{finalScore} 点");
-                GUI.Label(new Rect(left, top + line * 2f, width, line), $"通過加点：{score} 頭 × 100 = {score * 100} 点");
+                GUI.Label(new Rect(left, top + line * 2f, width, line), $"通過加点：歩行者＋車両 {score} 件 × 100 = {score * 100} 点");
                 GUI.Label(new Rect(left, top + line * 3f, width, line), $"歩行者通過：{completedPedestrians} 頭");
                 GUI.Label(new Rect(left, top + line * 4f, width, line), $"車両通過：{completedVehicles} 台");
                 GUI.Label(new Rect(left, top + line * 5f, width, line), $"待ち時間：{totalWaitingSeconds:F1} 秒（−{Mathf.CeilToInt(totalWaitingSeconds)} 点）");
@@ -1007,7 +1007,7 @@ namespace SheepCrossing.Runtime
             GUI.Label(new Rect(xPanel, yPanel + 102 * scale, panelWidth, 28 * scale), $"モード：{(mode == SignalMode.Manual ? "手動" : "自動")}");
             GUI.Label(new Rect(xPanel, yPanel + 132 * scale, panelWidth, 28 * scale), $"現示：{(phase == SignalPhase.NorthSouth ? "南北青" : "東西青")} / {stage}");
             GUI.Label(new Rect(xPanel, yPanel + 164 * scale, panelWidth, 28 * scale), $"交差点内・接近中：{sheep.Count} 頭");
-            GUI.Label(new Rect(xPanel, yPanel + 194 * scale, panelWidth, 28 * scale), $"通過：{score} 頭（車道 {completedVehicles} / 横断歩道 {completedPedestrians}）");
+            GUI.Label(new Rect(xPanel, yPanel + 194 * scale, panelWidth, 28 * scale), $"通過完了：{score} 件（車両 {completedVehicles} / 歩行者 {completedPedestrians}）");
             GUI.Label(new Rect(xPanel, yPanel + 224 * scale, panelWidth, 28 * scale),
                 $"事故：{accidentCount} 件（車両 {accidentVehicleCount} / 歩行者 {accidentPedestrianCount} 頭退場）");
             if (GUI.Button(new Rect(xPanel, yPanel + 265 * scale, panelWidth, 48 * scale), "現示切替（手動モード）")) ManualToggle();
