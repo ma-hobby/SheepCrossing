@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -14,6 +15,8 @@ namespace SheepCrossing.Editor
         private const string ScenePath = "Assets/Scenes/MainScene.unity";
         private const string ConfigFolder = "Assets/SheepCrossing/ScriptableObjects";
         private const string SpriteFolder = "Assets/Resources/SheepCrossing/Art/Generated";
+        private const string DirectionalSpriteSheetPath = "Assets/SheepCrossing/Art/sheeps-tile.png";
+        private const string DirectionalSpriteSetPath = "Assets/Resources/SheepCrossing/Art/SheepSpriteSet.asset";
 
         private static Sprite squareSprite;
         private static Sprite circleSprite;
@@ -51,6 +54,7 @@ namespace SheepCrossing.Editor
             squareSprite = LoadOrCreateSprite("Square.png", false);
             circleSprite = LoadOrCreateSprite("Circle.png", true);
             CreatePlaceholderArt();
+            CreateOrUpdateDirectionalSpriteSet();
             pedestrianStopSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + "/PedestrianStopIcon.png");
             pedestrianWalkSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + "/PedestrianWalkIcon.png");
             backgroundSprite = AssetDatabase.LoadAssetAtPath<Sprite>(
@@ -538,6 +542,56 @@ namespace SheepCrossing.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
+
+        private static void CreateOrUpdateDirectionalSpriteSet()
+        {
+            Sprite[] sprites = AssetDatabase.LoadAllAssetsAtPath(DirectionalSpriteSheetPath)
+                .OfType<Sprite>().ToArray();
+            if (sprites.Length == 0)
+            {
+                Debug.LogWarning("Directional sprite sheet not found or not sliced: " +
+                                 DirectionalSpriteSheetPath);
+                return;
+            }
+
+            Sprite Find(string suffix)
+            {
+                string expected = "sheeps-tile_" + suffix;
+                foreach (Sprite sprite in sprites)
+                    if (sprite.name == expected) return sprite;
+                return null;
+            }
+
+            SheepSpriteSet set = AssetDatabase.LoadAssetAtPath<SheepSpriteSet>(
+                DirectionalSpriteSetPath);
+            if (set == null)
+            {
+                set = ScriptableObject.CreateInstance<SheepSpriteSet>();
+                AssetDatabase.CreateAsset(set, DirectionalSpriteSetPath);
+            }
+
+            set.vehicleRight = Find("Vright");
+            set.vehicleForward = Find("Vforward");
+            set.vehicleRear = Find("Vrear");
+            set.vehicleLeft = Find("Vleft");
+            set.pedestrianRight = Find("Pright");
+            set.pedestrianForward = Find("Pforward");
+            set.pedestrianRear = Find("Prear");
+            set.pedestrianLeft = Find("Pleft");
+
+            int assigned = new Sprite[]
+            {
+                set.vehicleRight, set.vehicleForward, set.vehicleRear, set.vehicleLeft,
+                set.pedestrianRight, set.pedestrianForward, set.pedestrianRear, set.pedestrianLeft
+            }.Count(sprite => sprite != null);
+            EditorUtility.SetDirty(set);
+            AssetDatabase.SaveAssets();
+            if (assigned != 8)
+                Debug.LogWarning("Directional sprite set assigned " + assigned +
+                    "/8 sprites. Check sprite names in sheeps-tile.png.");
+            else
+                Debug.Log("Directional sprite set updated with all 8 sliced sprites.");
+        }
 
         private static void CreatePlaceholderArt()
         {
