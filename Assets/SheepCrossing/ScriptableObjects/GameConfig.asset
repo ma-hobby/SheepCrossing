@@ -22,6 +22,7 @@ MonoBehaviour:
   minimumFollowingGap: 0.55
   vehicleDeceleration: 3
   vehiclePedestrianYieldProbability: 0.5
+  pedestrianVehicleVisibilityDistanceMeters: 5
   vehicleFollowingTimeHeadway: 1.5
   referenceLaneWidthMeters: 3
   vehicleWidthLaneRatio: 0.6
