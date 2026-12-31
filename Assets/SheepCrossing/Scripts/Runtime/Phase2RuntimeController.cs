@@ -31,6 +31,8 @@ namespace SheepCrossing.Runtime
             public int pedestrianLegIndex;
             public bool yieldDecisionMade;
             public bool yieldingForPedestrians;
+            public bool yellowDecisionMade;
+            public bool proceedOnYellow;
             public Vector3 previousPosition;
             public Quaternion previousRotation;
             public bool accident;
@@ -394,11 +396,27 @@ namespace SheepCrossing.Runtime
                                     random.NextDouble() < Mathf.Clamp01(config.game.vehiclePedestrianYieldProbability);
                             }
 
-                            bool mustStopForSignal = aspect == SignalAspect.Red;
+                            // Decide once when this vehicle first encounters yellow.
+                            // Include one simulation step of travel as a small reaction/discretization margin.
+                            if (aspect == SignalAspect.Yellow && !s.yellowDecisionMade)
+                            {
+                                float safeDeceleration = Mathf.Max(0.1f, deceleration);
+                                float stoppingDistance =
+                                    s.speed * s.speed / (2f * safeDeceleration) +
+                                    s.speed * Step + 0.05f;
+                                float distanceToStopLine = Mathf.Max(0f, stopDistance - s.distance);
+                                s.yellowDecisionMade = true;
+                                s.proceedOnYellow = distanceToStopLine < stoppingDistance;
+                            }
+
+                            bool mustStopForSignal = aspect == SignalAspect.Red &&
+                                !(s.yellowDecisionMade && s.proceedOnYellow);
                             bool mustYield = s.yieldDecisionMade &&
                                 s.yieldingForPedestrians && pedestrianOnCrosswalk;
 
-                            if (mustStopForSignal || mustYield)
+                            if (mustStopForSignal || mustYield ||
+                                (aspect == SignalAspect.Yellow &&
+                                 s.yellowDecisionMade && !s.proceedOnYellow))
                             {
                                 limit = stopDistance;
                                 targetSpeed = 0f;
@@ -407,11 +425,7 @@ namespace SheepCrossing.Runtime
                                     : SheepMotionState.WaitingForVehicleSignal;
                                 stopReason = mustYield
                                     ? "Yielding to pedestrian on crosswalk"
-                                    : "Vehicle signal is red";
-                            }
-                            else if (aspect == SignalAspect.Yellow)
-                            {
-                                targetSpeed = desiredSpeed * 0.45f;
+                                    : "Stopping for yellow signal";
                             }
 
                             // Retire the encounter only after the vehicle has cleared its approach crosswalk.
@@ -424,6 +438,8 @@ namespace SheepCrossing.Runtime
                             {
                                 s.yieldDecisionMade = false;
                                 s.yieldingForPedestrians = false;
+                                s.yellowDecisionMade = false;
+                                s.proceedOnYellow = false;
                             }
                         }
                     }
