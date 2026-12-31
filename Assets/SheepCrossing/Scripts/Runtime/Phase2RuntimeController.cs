@@ -30,6 +30,8 @@ namespace SheepCrossing.Runtime
             public int pedestrianLegIndex;
             public bool yieldDecisionMade;
             public bool yieldingForPedestrians;
+            public Vector3 previousPosition;
+            public bool accident;
             public bool completed;
         }
 
@@ -55,6 +57,9 @@ namespace SheepCrossing.Runtime
         private int score;
         private int completedVehicles;
         private int completedPedestrians;
+        private int accidentCount;
+        private int accidentVehicleCount;
+        private int accidentPedestrianCount;
         private bool finished;
         private bool initialized;
 
@@ -266,12 +271,19 @@ namespace SheepCrossing.Runtime
                 gameObject = go, route = marker, distance = 0f,
                 speed = 0f, points = points, cumulativeLengths = cumulative,
                 stopDistances = stopDistances, crossingGroups = crossingGroups,
-                inspectorState = inspectorState
+                inspectorState = inspectorState,
+                previousPosition = marker.startPoint
             });
         }
 
         private void MoveSheep(float dt)
         {
+            foreach (Sheep s in sheep)
+            {
+                if (s.gameObject != null)
+                    s.previousPosition = s.gameObject.transform.position;
+            }
+
             // Process front-most agents first so each vehicle lane forms a stable queue.
             foreach (RouteDemand demand in demands)
             {
@@ -499,15 +511,73 @@ namespace SheepCrossing.Runtime
                 }
             }
 
+            DetectAccidents();
+
             for (int i = sheep.Count - 1; i >= 0; i--)
             {
                 Sheep s = sheep[i];
+                if (s.accident)
+                {
+                    if (s.gameObject != null) Destroy(s.gameObject);
+                    sheep.RemoveAt(i);
+                    continue;
+                }
                 if (!s.completed) continue;
                 if (s.route.participantType == ParticipantType.Vehicle) completedVehicles++;
                 else completedPedestrians++;
                 score++;
                 Destroy(s.gameObject);
                 sheep.RemoveAt(i);
+            }
+        }
+
+        /// <summary>
+        /// Detects vehicle-vehicle and vehicle-pedestrian collisions using swept positions
+        /// between simulation steps, so fast agents cannot pass through each other unnoticed.
+        /// Sheep involved in an accident are removed without being counted as successful crossings.
+        /// </summary>
+        private void DetectAccidents()
+        {
+            const float vehicleRadius = 0.11f;
+            const float pedestrianRadius = 0.08f;
+
+            for (int i = 0; i < sheep.Count; i++)
+            {
+                Sheep a = sheep[i];
+                if (a.completed || a.accident || a.gameObject == null) continue;
+
+                bool aVehicle = a.route.participantType == ParticipantType.Vehicle;
+                for (int j = i + 1; j < sheep.Count; j++)
+                {
+                    Sheep b = sheep[j];
+                    if (b.completed || b.accident || b.gameObject == null) continue;
+
+                    bool bVehicle = b.route.participantType == ParticipantType.Vehicle;
+                    if (!aVehicle && !bVehicle) continue; // Pedestrian-pedestrian contact is not an accident in this phase.
+
+                    float radius = (aVehicle ? vehicleRadius : pedestrianRadius) +
+                                   (bVehicle ? vehicleRadius : pedestrianRadius);
+
+                    Vector3 relativeStart = a.previousPosition - b.previousPosition;
+                    Vector3 relativeEnd = a.gameObject.transform.position - b.gameObject.transform.position;
+                    Vector3 relativeDelta = relativeEnd - relativeStart;
+                    float denominator = relativeDelta.sqrMagnitude;
+                    float t = denominator > 0.000001f
+                        ? Mathf.Clamp01(-Vector3.Dot(relativeStart, relativeDelta) / denominator)
+                        : 0f;
+                    Vector3 closestRelativePosition = relativeStart + relativeDelta * t;
+
+                    if (closestRelativePosition.sqrMagnitude > radius * radius)
+                        continue;
+
+                    a.accident = true;
+                    b.accident = true;
+                    accidentCount++;
+                    if (aVehicle) accidentVehicleCount++;
+                    else accidentPedestrianCount++;
+                    if (bVehicle) accidentVehicleCount++;
+                    else accidentPedestrianCount++;
+                }
             }
         }
 
@@ -614,7 +684,7 @@ namespace SheepCrossing.Runtime
             Color previousColor = GUI.color;
             GUI.color = new Color(0.10f, 0.13f, 0.14f, 0.96f);
             GUI.Box(new Rect(x - 12f * scale, y - 12f * scale,
-                w + 24f * scale, 430f * scale), GUIContent.none);
+                w + 24f * scale, 470f * scale), GUIContent.none);
             GUI.color = Color.white;
             GUI.Label(new Rect(x, y, w, 32 * scale), "SHEEP CROSSING");
             GUI.Label(new Rect(x, y + 38 * scale, w, 28 * scale), $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
@@ -623,10 +693,13 @@ namespace SheepCrossing.Runtime
             GUI.Label(new Rect(x, y + 132 * scale, w, 28 * scale), $"現示：{(phase == SignalPhase.NorthSouth ? "南北青" : "東西青")} / {stage}");
             GUI.Label(new Rect(x, y + 164 * scale, w, 28 * scale), $"交差点内・接近中：{sheep.Count} 頭");
             GUI.Label(new Rect(x, y + 194 * scale, w, 28 * scale), $"通過：{score} 頭（車道 {completedVehicles} / 横断歩道 {completedPedestrians}）");
-            if (GUI.Button(new Rect(x, y + 245 * scale, w, 48 * scale), "現示切替（手動モード）")) ManualToggle();
-            if (GUI.Button(new Rect(x, y + 302 * scale, w, 48 * scale), "全赤 → 自動モード")) ReturnToAutomatic();
+            GUI.Label(new Rect(x, y + 224 * scale, w, 28 * scale),
+                $"事故：{accidentCount} 件（車両 {accidentVehicleCount} / 歩行者 {accidentPedestrianCount} 頭退場）");
+            if (GUI.Button(new Rect(x, y + 265 * scale, w, 48 * scale), "現示切替（手動モード）")) ManualToggle();
+            if (GUI.Button(new Rect(x, y + 322 * scale, w, 48 * scale), "全赤 → 自動モード")) ReturnToAutomatic();
             if (finished)
-                GUI.Label(new Rect(x, y + 370 * scale, w, 70 * scale), $"終了\n通過羊数：{score}");
+                GUI.Label(new Rect(x, y + 390 * scale, w, 70 * scale),
+                    $"終了\n通過羊数：{score}\n事故：{accidentCount} 件");
             GUI.color = previousColor;
         }
 
