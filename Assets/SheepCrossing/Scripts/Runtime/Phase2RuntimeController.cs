@@ -891,8 +891,7 @@ namespace SheepCrossing.Runtime
             remainingAtEnd = sheep.Count;
             finalScore = score * 100
                 - Mathf.CeilToInt(totalWaitingSeconds)
-                - accidentCount * 500
-                - remainingAtEnd * 50;
+                - accidentCount * 5000;
 
             // Freeze the traffic indication in all-red while the result is displayed.
             SetStage(SignalStage.AllRed);
@@ -983,8 +982,8 @@ namespace SheepCrossing.Runtime
                 GUI.Label(new Rect(left, top + line * 3f, width, line), $"歩行者通過：{completedPedestrians} 頭");
                 GUI.Label(new Rect(left, top + line * 4f, width, line), $"車両通過：{completedVehicles} 台");
                 GUI.Label(new Rect(left, top + line * 5f, width, line), $"待ち時間：{totalWaitingSeconds:F1} 秒（−{Mathf.CeilToInt(totalWaitingSeconds)} 点）");
-                GUI.Label(new Rect(left, top + line * 6f, width, line), $"事故：{accidentCount} 件（−{accidentCount * 500} 点）");
-                GUI.Label(new Rect(left, top + line * 7f, width, line), $"終了時に残った羊：{remainingAtEnd} 頭（−{remainingAtEnd * 50} 点）");
+                GUI.Label(new Rect(left, top + line * 6f, width, line), $"事故：{accidentCount} 件（−{accidentCount * 5000} 点）");
+                GUI.Label(new Rect(left, top + line * 7f, width, line), $"終了時に残った羊：{remainingAtEnd} 頭（減点なし）");
                 GUI.Label(new Rect(left, top + line * 8f, width, line), $"事故退場：車両 {accidentVehicleCount} 台 / 歩行者 {accidentPedestrianCount} 頭");
 
                 if (GUI.Button(new Rect(left, top + line * 9f + 12f * scale,
