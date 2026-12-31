@@ -16,13 +16,13 @@ namespace SheepCrossing.Configuration
         [Tooltip("Pedestrian speed in km/h.")]
         [Min(0.1f)] public float pedestrianSheepSpeed = 8.44f;
         [Tooltip("Vehicle acceleration in m/s².")]
-        [Min(0.1f)] public float vehicleSheepAcceleration = 28.125f;
+        [Min(0.1f)] public float vehicleSheepAcceleration = 9.375f;
         [Tooltip("Pedestrian acceleration in m/s².")]
-        [Min(0.1f)] public float pedestrianSheepAcceleration = 11.25f;
+        [Min(0.1f)] public float pedestrianSheepAcceleration = 3.75f;
         [Tooltip("Minimum following distance in meters.")]
         [Min(0.05f)] public float minimumFollowingGap = 1.03f;
         [Tooltip("Vehicle braking deceleration magnitude in m/s².")]
-        [Min(0.1f)] public float vehicleDeceleration = 16.875f;
+        [Min(0.1f)] public float vehicleDeceleration = 5.625f;
         [Range(0f, 1f)] public float vehiclePedestrianYieldProbability = 0.5f;
         [Min(0f)] public float pedestrianVehicleVisibilityDistanceMeters = 5f;
         [Min(0.1f)] public float vehicleFollowingTimeHeadway = 1.5f;
