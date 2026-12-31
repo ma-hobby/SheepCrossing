@@ -95,9 +95,9 @@ namespace SheepCrossing.Runtime
             }
             int seed = config.traffic.useFixedRandomSeed ? config.traffic.randomSeed : Environment.TickCount;
             random = new System.Random(seed);
-            uiFont = Resources.Load<Font>("SheepCrossing/Fonts/NotoSansJP-Regular");
+            uiFont = Resources.Load<Font>("NotoSansJP-Regular");
             if (uiFont == null)
-                Debug.LogError("Japanese UI font was not found in Resources/SheepCrossing/Fonts/NotoSansJP-Regular.");
+                Debug.LogError("Japanese UI font was not found in Resources/NotoSansJP-Regular.");
             BuildDemands();
             BuildSheepSprite();
             initialized = true;
