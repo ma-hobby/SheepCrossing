@@ -957,20 +957,24 @@ namespace SheepCrossing.Runtime
         {
             if (!initialized) return;
             if (uiFont != null) GUI.skin.font = uiFont;
+
             float sx = Screen.width / 1280f;
             float sy = Screen.height / 720f;
             float scale = Mathf.Min(sx, sy);
-            GUI.skin.label.fontSize = Mathf.RoundToInt(18 * scale);
-            GUI.skin.button.fontSize = Mathf.RoundToInt(17 * scale);
+
+            // Leave enough vertical room for the bundled Japanese font's glyphs.
+            GUI.skin.label.fontSize = Mathf.Max(12, Mathf.RoundToInt(16 * scale));
+            GUI.skin.button.fontSize = Mathf.Max(12, Mathf.RoundToInt(16 * scale));
             GUI.skin.label.normal.textColor = Color.white;
             GUI.skin.label.hover.textColor = Color.white;
             GUI.skin.label.active.textColor = Color.white;
             GUI.skin.label.focused.textColor = Color.white;
+            GUI.skin.label.wordWrap = false;
 
             if (finished)
             {
-                float boxWidth = 560f * scale;
-                float boxHeight = 470f * scale;
+                float boxWidth = 620f * scale;
+                float boxHeight = 500f * scale;
                 float x = (Screen.width - boxWidth) * 0.5f;
                 float y = (Screen.height - boxHeight) * 0.5f;
                 GUI.color = new Color(0.08f, 0.11f, 0.12f, 0.97f);
@@ -979,7 +983,7 @@ namespace SheepCrossing.Runtime
 
                 float left = x + 36f * scale;
                 float width = boxWidth - 72f * scale;
-                float line = 34f * scale;
+                float line = 40f * scale;
                 float top = y + 24f * scale;
                 GUI.Label(new Rect(left, top, width, line), "ゲーム終了 - RESULT");
                 GUI.Label(new Rect(left, top + line, width, line), $"総合スコア：{finalScore} 点");
@@ -991,51 +995,64 @@ namespace SheepCrossing.Runtime
                 GUI.Label(new Rect(left, top + line * 7f, width, line), $"終了時に残った羊：{remainingAtEnd} 頭（減点なし）");
                 GUI.Label(new Rect(left, top + line * 8f, width, line), $"事故退場：車両 {accidentVehicleCount} 台 / 歩行者 {accidentPedestrianCount} 頭");
 
-                if (GUI.Button(new Rect(left, top + line * 9f + 12f * scale,
+                if (GUI.Button(new Rect(left, top + line * 9f + 8f * scale,
                     width, 48f * scale), "もう一度プレイ"))
                     RestartGame();
                 return;
             }
 
-            float xPanel = Screen.width * 0.715f;
-            float yPanel = Screen.height * 0.08f;
-            float panelWidth = Screen.width * 0.26f;
+            // A wider panel keeps longer Japanese labels on a single line.
+            float xPanel = Screen.width * 0.655f;
+            float yPanel = Screen.height * 0.06f;
+            float panelWidth = Screen.width * 0.325f;
             Color previousColor = GUI.color;
             GUI.color = new Color(0.10f, 0.13f, 0.14f, 0.96f);
             GUI.Box(new Rect(xPanel - 12f * scale, yPanel - 12f * scale,
-                panelWidth + 24f * scale, 600f * scale), GUIContent.none);
+                panelWidth + 24f * scale, 620f * scale), GUIContent.none);
             GUI.color = Color.white;
-            GUI.Label(new Rect(xPanel, yPanel, panelWidth, 32 * scale), "SHEEP CROSSING");
-            GUI.Label(new Rect(xPanel, yPanel + 38 * scale, panelWidth, 28 * scale), $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
-            GUI.Label(new Rect(xPanel, yPanel + 70 * scale, panelWidth, 28 * scale), $"シミュレーション  {simulationElapsed:F1} / {DurationSimulation:F0} 秒");
-            GUI.Label(new Rect(xPanel, yPanel + 102 * scale, panelWidth, 28 * scale), $"モード：{(mode == SignalMode.Manual ? "手動" : "自動")}");
-            GUI.Label(new Rect(xPanel, yPanel + 132 * scale, panelWidth, 28 * scale), $"現示：{(phase == SignalPhase.NorthSouth ? "南北青" : "東西青")} / {stage}");
-            GUI.Label(new Rect(xPanel, yPanel + 164 * scale, panelWidth, 28 * scale), $"交差点内・接近中：{sheep.Count} 頭");
-            GUI.Label(new Rect(xPanel, yPanel + 194 * scale, panelWidth, 28 * scale), $"通過完了：{score} 件（車両 {completedVehicles} / 歩行者 {completedPedestrians}）");
-            GUI.Label(new Rect(xPanel, yPanel + 224 * scale, panelWidth, 28 * scale),
-                $"事故：{accidentCount} 件（車両 {accidentVehicleCount} / 歩行者 {accidentPedestrianCount} 頭退場）");
-            if (GUI.Button(new Rect(xPanel, yPanel + 265 * scale, panelWidth, 48 * scale), "現示切替（手動モード）")) ManualToggle();
-            if (GUI.Button(new Rect(xPanel, yPanel + 322 * scale, panelWidth, 48 * scale), "全赤 → 自動モード")) ReturnToAutomatic();
 
-            // Signal timing controls are placed directly below the mode buttons.
-            GUI.Label(new Rect(xPanel, yPanel + 382 * scale, panelWidth, 24 * scale),
+            GUI.Label(new Rect(xPanel, yPanel, panelWidth, 36f * scale), "SHEEP CROSSING");
+            GUI.Label(new Rect(xPanel, yPanel + 38f * scale, panelWidth, 36f * scale),
+                $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
+            GUI.Label(new Rect(xPanel, yPanel + 74f * scale, panelWidth, 36f * scale),
+                $"シミュレーション  {simulationElapsed:F1} / {DurationSimulation:F0} 秒");
+            GUI.Label(new Rect(xPanel, yPanel + 110f * scale, panelWidth, 36f * scale),
+                $"モード：{(mode == SignalMode.Manual ? "手動" : "自動")}");
+            GUI.Label(new Rect(xPanel, yPanel + 146f * scale, panelWidth, 36f * scale),
+                $"現示：{(phase == SignalPhase.NorthSouth ? "南北青" : "東西青")} / {stage}");
+            GUI.Label(new Rect(xPanel, yPanel + 182f * scale, panelWidth, 36f * scale),
+                $"交差点内・接近中：{sheep.Count} 頭");
+            GUI.Label(new Rect(xPanel, yPanel + 218f * scale, panelWidth, 36f * scale),
+                $"通過完了：{score} 件（車両 {completedVehicles} / 歩行者 {completedPedestrians}）");
+            GUI.Label(new Rect(xPanel, yPanel + 254f * scale, panelWidth, 36f * scale),
+                $"事故：{accidentCount} 件（車両 {accidentVehicleCount} / 歩行者 {accidentPedestrianCount} 頭退場）");
+
+            if (GUI.Button(new Rect(xPanel, yPanel + 296f * scale,
+                panelWidth, 46f * scale), "現示切替（手動モード）"))
+                ManualToggle();
+            if (GUI.Button(new Rect(xPanel, yPanel + 350f * scale,
+                panelWidth, 46f * scale), "全赤 → 自動モード"))
+                ReturnToAutomatic();
+
+            // Signal timing controls are placed below the mode buttons.
+            GUI.Label(new Rect(xPanel, yPanel + 410f * scale, panelWidth, 34f * scale),
                 $"黄色時間：{config.signals.vehicleYellowSeconds:F1} 秒");
             float yellow = GUI.HorizontalSlider(
-                new Rect(xPanel, yPanel + 408 * scale, panelWidth, 22 * scale),
+                new Rect(xPanel, yPanel + 438f * scale, panelWidth, 22f * scale),
                 config.signals.vehicleYellowSeconds, 0f, 10f);
             config.signals.vehicleYellowSeconds = Mathf.Clamp(
                 Mathf.Round(yellow * 2f) * 0.5f, 0f, 10f);
 
-            GUI.Label(new Rect(xPanel, yPanel + 442 * scale, panelWidth, 24 * scale),
+            GUI.Label(new Rect(xPanel, yPanel + 472f * scale, panelWidth, 34f * scale),
                 $"歩行者赤 → 車両黄：{config.signals.pedestrianRedClearanceDelaySeconds:F1} 秒");
             float clearance = GUI.HorizontalSlider(
-                new Rect(xPanel, yPanel + 468 * scale, panelWidth, 22 * scale),
+                new Rect(xPanel, yPanel + 500f * scale, panelWidth, 22f * scale),
                 config.signals.pedestrianRedClearanceDelaySeconds, 0f, 10f);
             config.signals.pedestrianRedClearanceDelaySeconds = Mathf.Clamp(
                 Mathf.Round(clearance * 2f) * 0.5f, 0f, 10f);
 
-            if (GUI.Button(new Rect(xPanel, yPanel + 510 * scale,
-                panelWidth, 48 * scale), "リスタート"))
+            if (GUI.Button(new Rect(xPanel, yPanel + 540f * scale,
+                panelWidth, 46f * scale), "リスタート"))
                 RestartGame();
 
             GUI.color = previousColor;
