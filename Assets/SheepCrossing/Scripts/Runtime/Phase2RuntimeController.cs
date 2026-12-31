@@ -351,6 +351,7 @@ namespace SheepCrossing.Runtime
                     .OrderByDescending(s => s.distance).ToList();
                 float aheadDistance = float.PositiveInfinity;
                 float aheadSpeed = 0f;
+                Sheep aheadSheep = null;
 
                 foreach (Sheep s in lane)
                 {
@@ -503,10 +504,8 @@ namespace SheepCrossing.Runtime
                         float bumperGap = config.game.minimumFollowingGap * WorldUnitsPerMeter;
                         float followerHalfLength = s.gameObject != null
                             ? s.gameObject.transform.localScale.y * 0.5f : 0f;
-                        Sheep leader = lane.FirstOrDefault(candidate =>
-                            Mathf.Abs(candidate.distance - aheadDistance) < 0.0001f);
-                        float leaderHalfLength = leader != null && leader.gameObject != null
-                            ? leader.gameObject.transform.localScale.y * 0.5f : followerHalfLength;
+                        float leaderHalfLength = aheadSheep != null && aheadSheep.gameObject != null
+                            ? aheadSheep.gameObject.transform.localScale.y * 0.5f : followerHalfLength;
                         // Route distance is measured between vehicle centres. Convert the
                         // desired bumper-to-bumper gap into the required centre distance.
                         float minimumCenterGap = followerHalfLength + leaderHalfLength + bumperGap;
@@ -589,6 +588,7 @@ namespace SheepCrossing.Runtime
 
                     aheadDistance = s.distance;
                     aheadSpeed = s.speed;
+                    aheadSheep = s;
                     s.gameObject.transform.position = PositionOnRoute(s, s.distance);
                     Vector3 travelDirection = GetDirectionOnRoute(s, s.distance);
                     UpdateDirectionalSprite(s, travelDirection);
