@@ -69,6 +69,7 @@ namespace SheepCrossing.Runtime
         private int finalScore;
         private bool finished;
         private bool initialized;
+        private bool gameStarted;
 
         private SignalMode mode = SignalMode.Automatic;
         private SignalPhase phase = SignalPhase.NorthSouth;
@@ -106,7 +107,7 @@ namespace SheepCrossing.Runtime
 
         private void Update()
         {
-            if (!initialized || finished) return;
+            if (!initialized || !gameStarted || finished) return;
             float dt = Time.unscaledDeltaTime;
             realElapsed += dt;
             if (realElapsed >= DurationReal)
@@ -950,6 +951,7 @@ namespace SheepCrossing.Runtime
             phaseAfterAllRed = SignalPhase.EastWest;
 
             finished = false;
+            gameStarted = true;
             UpdateSignalVisuals();
         }
 
@@ -970,6 +972,36 @@ namespace SheepCrossing.Runtime
             GUI.skin.label.active.textColor = Color.white;
             GUI.skin.label.focused.textColor = Color.white;
             GUI.skin.label.wordWrap = false;
+
+            if (!gameStarted)
+            {
+                float boxWidth = Mathf.Min(800f * scale, Screen.width * 0.9f);
+                float boxHeight = Mathf.Min(440f * scale, Screen.height * 0.88f);
+                float x = (Screen.width - boxWidth) * 0.5f;
+                float y = (Screen.height - boxHeight) * 0.5f;
+                GUI.color = new Color(0.08f, 0.11f, 0.12f, 0.97f);
+                GUI.Box(new Rect(x, y, boxWidth, boxHeight), GUIContent.none);
+                GUI.color = Color.white;
+
+                float margin = 36f * scale;
+                float left = x + margin;
+                float width = boxWidth - margin * 2f;
+                GUI.Label(new Rect(left, y + 28f * scale, width, 42f * scale),
+                    "SHEEP CROSSING");
+
+                GUI.skin.label.wordWrap = true;
+                GUI.Label(new Rect(left, y + 88f * scale, width, boxHeight - 164f * scale),
+                    "羊さんたちが安全に草原を走れるように、交通管理しましょう！\\n" +
+                    "信号機はありますが、羊さんは横断開始時しか信号を見ません。\\n" +
+                    "黄色の時間や歩行者信号との時間差を調整して安全な交差点を目指そう！\\n" +
+                    "自信があるあなたは手動モードで。あなたはオンデマンドな交通管理で羊さんの毎日をスムーズにできるでしょうか？");
+
+                GUI.skin.label.wordWrap = false;
+                if (GUI.Button(new Rect(left, y + boxHeight - 66f * scale,
+                    width, 46f * scale), "ゲームスタート"))
+                    gameStarted = true;
+                return;
+            }
 
             if (finished)
             {
