@@ -247,9 +247,15 @@ namespace SheepCrossing.Runtime
                 if (simulationElapsed >= d.nextSpawn)
                 {
                     // Prevent a newly spawned vehicle from overlapping the vehicle already at the lane entrance.
+                    float laneWidth = config.geometry.laneWidthRatio *
+                                      config.geometry.cameraShortSideWorldUnits;
+                    float vehicleLength = laneWidth * config.game.vehicleWidthLaneRatio *
+                                          config.game.vehicleLengthWidthRatio;
+                    float minimumSpawnCenterDistance = vehicleLength +
+                        config.game.minimumFollowingGap * WorldUnitsPerMeter + 0.22f;
                     if (d.marker.participantType == ParticipantType.Vehicle &&
                         sheep.Any(s => s.route == d.marker && !s.completed &&
-                            s.distance < config.game.minimumFollowingGap * WorldUnitsPerMeter + 0.22f))
+                            s.distance < minimumSpawnCenterDistance))
                     {
                         d.nextSpawn = simulationElapsed + Step;
                         continue;
@@ -493,20 +499,29 @@ namespace SheepCrossing.Runtime
                     // Vehicle car-following: brake according to available gap and leader speed.
                     if (vehicle && !float.IsPositiveInfinity(aheadDistance))
                     {
-                        float gap = aheadDistance - s.distance;
-                        float minimumGap = config.game.minimumFollowingGap * WorldUnitsPerMeter;
-                        float availableGap = Mathf.Max(0f, gap - minimumGap);
+                        float centerGap = aheadDistance - s.distance;
+                        float bumperGap = config.game.minimumFollowingGap * WorldUnitsPerMeter;
+                        float followerHalfLength = s.gameObject != null
+                            ? s.gameObject.transform.localScale.y * 0.5f : 0f;
+                        Sheep leader = lane.FirstOrDefault(candidate =>
+                            Mathf.Abs(candidate.distance - aheadDistance) < 0.0001f);
+                        float leaderHalfLength = leader != null && leader.gameObject != null
+                            ? leader.gameObject.transform.localScale.y * 0.5f : followerHalfLength;
+                        // Route distance is measured between vehicle centres. Convert the
+                        // desired bumper-to-bumper gap into the required centre distance.
+                        float minimumCenterGap = followerHalfLength + leaderHalfLength + bumperGap;
+                        float availableGap = Mathf.Max(0f, centerGap - minimumCenterGap);
                         float safeSpeed = Mathf.Sqrt(Mathf.Max(0f,
                             aheadSpeed * aheadSpeed + 2f * deceleration * availableGap));
                         float headway = Mathf.Max(0.1f, config.game.vehicleFollowingTimeHeadway);
                         float headwaySpeed = aheadSpeed + availableGap / headway;
                         targetSpeed = Mathf.Min(targetSpeed, Mathf.Min(safeSpeed, headwaySpeed));
-                        limit = Mathf.Min(limit, aheadDistance - minimumGap);
-                        if (gap <= minimumGap + 0.001f)
+                        limit = Mathf.Min(limit, aheadDistance - minimumCenterGap);
+                        if (centerGap <= minimumCenterGap + 0.001f)
                         {
                             targetSpeed = Mathf.Min(targetSpeed, aheadSpeed);
                             motionState = SheepMotionState.FollowingAnotherSheep;
-                            stopReason = "Following vehicle at minimum gap";
+                            stopReason = "Following vehicle at minimum bumper gap";
                         }
                         else if (targetSpeed < desiredSpeed - 0.01f &&
                                  motionState == SheepMotionState.Moving)
