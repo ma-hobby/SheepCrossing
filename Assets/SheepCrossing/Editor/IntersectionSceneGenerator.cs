@@ -351,8 +351,8 @@ namespace SheepCrossing.Editor
                 AddSprite(group.transform, "Socket_" + labels[i], circleSprite,
                     new Vector3(position.x + x[i], position.y, -0.46f),
                     new Vector2(0.29f, 0.29f), Hex("#080B0D"), 22);
-                Color tint = i == 0 ? new Color(1f, 0.12f, 0.10f) :
-                    i == 1 ? new Color(1f, 0.72f, 0.08f) : new Color(0.10f, 0.95f, 0.25f);
+                Color tint = i == 0 ? new Color(1f, 0f, 0f) :
+                    i == 1 ? new Color(1f, 1f, 0f) : new Color(0f, 1f, 0f);
                 AddSprite(group.transform, labels[i], circleSprite,
                     new Vector3(position.x + x[i], position.y, -0.5f),
                     new Vector2(0.22f, 0.22f), tint, 23);
@@ -369,10 +369,10 @@ namespace SheepCrossing.Editor
                 new Vector2(0.38f, 0.035f), Hex("#30383D"), 21);
             AddSprite(group.transform, "Lamp_Stop", pedestrianStopSprite,
                 new Vector3(position.x, position.y + 0.18f, -0.5f),
-                new Vector2(0.29f, 0.29f), new Color(1f, 0.12f, 0.10f), 22);
+                new Vector2(0.29f, 0.29f), new Color(1f, 0f, 0f), 22);
             AddSprite(group.transform, "Lamp_Walk", pedestrianWalkSprite,
                 new Vector3(position.x, position.y - 0.18f, -0.5f),
-                new Vector2(0.29f, 0.29f), new Color(0.10f, 0.95f, 0.25f), 22);
+                new Vector2(0.29f, 0.29f), new Color(0f, 1f, 0f), 22);
         }
 
         private static void AddRoute(
