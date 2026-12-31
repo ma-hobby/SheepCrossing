@@ -756,6 +756,35 @@ namespace SheepCrossing.Runtime
             return false;
         }
 
+        private bool HasVehicleOnCrosswalk(SignalGroup pedestrianGroup)
+        {
+            float shortSide = config.geometry.cameraShortSideWorldUnits;
+            float offset = config.geometry.crosswalkCenterOffsetRatio * shortSide;
+            float halfBand = config.geometry.crosswalkBandWidthRatio * shortSide * 0.5f;
+            float halfSpan = config.geometry.crosswalkSpanLengthRatio * shortSide * 0.5f;
+            float laneWidth = config.geometry.laneWidthRatio * shortSide;
+            float vehicleWidth = laneWidth * config.game.vehicleWidthLaneRatio;
+            float vehicleLength = vehicleWidth * config.game.vehicleLengthWidthRatio;
+
+            foreach (Sheep vehicle in sheep)
+            {
+                if (vehicle.completed || vehicle.accident ||
+                    vehicle.route.participantType != ParticipantType.Vehicle)
+                    continue;
+
+                // Include the vehicle's footprint, not only its center, so the
+                // pedestrian signal stays red until the whole vehicle has cleared.
+                Vector3 position = PositionOnRoute(vehicle, vehicle.distance);
+                bool overlapsCrosswalk = pedestrianGroup == SignalGroup.PedestrianNorthSouthCrossings
+                    ? Mathf.Abs(Mathf.Abs(position.y) - offset) <= halfBand + vehicleLength * 0.5f &&
+                      Mathf.Abs(position.x) <= halfSpan + vehicleWidth * 0.5f
+                    : Mathf.Abs(Mathf.Abs(position.x) - offset) <= halfBand + vehicleLength * 0.5f &&
+                      Mathf.Abs(position.y) <= halfSpan + vehicleWidth * 0.5f;
+                if (overlapsCrosswalk) return true;
+            }
+            return false;
+        }
+
         private Vector3 GetDirectionOnRoute(Sheep s, float distance)
         {
             for (int i = 1; i < s.points.Length; i++)
@@ -896,7 +925,11 @@ namespace SheepCrossing.Runtime
             bool pedestrianGreen = group == SignalGroup.PedestrianNorthSouthCrossings ? !ns :
                 group == SignalGroup.PedestrianEastWestCrossings ? ns : false;
             if (stage == SignalStage.Green)
+            {
+                if (pedestrianGreen && HasVehicleOnCrosswalk(group))
+                    return SignalAspect.Red;
                 return vehicleGreen || pedestrianGreen ? SignalAspect.Green : SignalAspect.Red;
+            }
             if (stage == SignalStage.PedestrianClearance)
                 // Keep the non-conflicting pedestrian crossing green while only the
                 // crossing that conflicts with the active vehicle phase clears.
