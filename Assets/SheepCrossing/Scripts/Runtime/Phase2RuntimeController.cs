@@ -76,8 +76,12 @@ namespace SheepCrossing.Runtime
 
         private void Start()
         {
-            config = FindObjectOfType<SceneConfigReferences>();
-            if (config == null || config.game == null || config.signals == null || config.traffic == null)
+            config = GetComponent<SceneConfigReferences>();
+            if (config == null)
+            {
+                config = FindObjectOfType<SceneConfigReferences>();
+            }
+            if (config == null || config.geometry == null || config.game == null || config.signals == null || config.traffic == null)
             {
                 Debug.LogError("Phase 2: configuration references are missing. Regenerate MainScene using the Phase 2 project.");
                 enabled = false;
