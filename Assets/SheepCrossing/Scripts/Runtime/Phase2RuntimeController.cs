@@ -998,7 +998,7 @@ namespace SheepCrossing.Runtime
             Color previousColor = GUI.color;
             GUI.color = new Color(0.10f, 0.13f, 0.14f, 0.96f);
             GUI.Box(new Rect(xPanel - 12f * scale, yPanel - 12f * scale,
-                panelWidth + 24f * scale, 470f * scale), GUIContent.none);
+                panelWidth + 24f * scale, 550f * scale), GUIContent.none);
             GUI.color = Color.white;
             GUI.Label(new Rect(xPanel, yPanel, panelWidth, 32 * scale), "SHEEP CROSSING");
             GUI.Label(new Rect(xPanel, yPanel + 38 * scale, panelWidth, 28 * scale), $"残り時間  {Mathf.CeilToInt(Mathf.Max(0f, DurationReal - realElapsed))} 秒");
@@ -1011,6 +1011,24 @@ namespace SheepCrossing.Runtime
                 $"事故：{accidentCount} 件（車両 {accidentVehicleCount} / 歩行者 {accidentPedestrianCount} 頭退場）");
             if (GUI.Button(new Rect(xPanel, yPanel + 265 * scale, panelWidth, 48 * scale), "現示切替（手動モード）")) ManualToggle();
             if (GUI.Button(new Rect(xPanel, yPanel + 322 * scale, panelWidth, 48 * scale), "全赤 → 自動モード")) ReturnToAutomatic();
+
+            // Signal timing controls are placed directly below the mode buttons.
+            GUI.Label(new Rect(xPanel, yPanel + 382 * scale, panelWidth, 24 * scale),
+                $"黄色時間：{config.signals.vehicleYellowSeconds:F1} 秒");
+            float yellow = GUI.HorizontalSlider(
+                new Rect(xPanel, yPanel + 408 * scale, panelWidth, 22 * scale),
+                config.signals.vehicleYellowSeconds, 0f, 10f);
+            config.signals.vehicleYellowSeconds = Mathf.Clamp(
+                Mathf.Round(yellow * 2f) * 0.5f, 0f, 10f);
+
+            GUI.Label(new Rect(xPanel, yPanel + 442 * scale, panelWidth, 24 * scale),
+                $"歩行者赤 → 車両黄：{config.signals.pedestrianRedClearanceDelaySeconds:F1} 秒");
+            float clearance = GUI.HorizontalSlider(
+                new Rect(xPanel, yPanel + 468 * scale, panelWidth, 22 * scale),
+                config.signals.pedestrianRedClearanceDelaySeconds, 0f, 10f);
+            config.signals.pedestrianRedClearanceDelaySeconds = Mathf.Clamp(
+                Mathf.Round(clearance * 2f) * 0.5f, 0f, 10f);
+
             GUI.color = previousColor;
         }
 
