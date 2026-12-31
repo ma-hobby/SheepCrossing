@@ -10,13 +10,19 @@ namespace SheepCrossing.Configuration
         [Min(0.1f)] public float gameTimeScale = 3f;
         [Min(0.001f)] public float simulationStepSeconds = 0.05f;
 
-        [Header("Sheep movement (world units / simulation second)")]
-        [Min(0.1f)] public float vehicleSheepSpeed = 3.2f;
-        [Min(0.1f)] public float pedestrianSheepSpeed = 1.25f;
-        [Min(0.1f)] public float vehicleSheepAcceleration = 5f;
-        [Min(0.1f)] public float pedestrianSheepAcceleration = 2f;
-        [Min(0.05f)] public float minimumFollowingGap = 0.55f;
-        [Min(0.1f)] public float vehicleDeceleration = 3f;
+        [Header("Sheep movement (real-world units)")]
+        [Tooltip("Vehicle speed in km/h.")]
+        [Min(0.1f)] public float vehicleSheepSpeed = 21.6f;
+        [Tooltip("Pedestrian speed in km/h.")]
+        [Min(0.1f)] public float pedestrianSheepSpeed = 8.44f;
+        [Tooltip("Vehicle acceleration in m/s².")]
+        [Min(0.1f)] public float vehicleSheepAcceleration = 28.125f;
+        [Tooltip("Pedestrian acceleration in m/s².")]
+        [Min(0.1f)] public float pedestrianSheepAcceleration = 11.25f;
+        [Tooltip("Minimum following distance in meters.")]
+        [Min(0.05f)] public float minimumFollowingGap = 1.03f;
+        [Tooltip("Vehicle braking deceleration magnitude in m/s².")]
+        [Min(0.1f)] public float vehicleDeceleration = 16.875f;
         [Range(0f, 1f)] public float vehiclePedestrianYieldProbability = 0.5f;
         [Min(0f)] public float pedestrianVehicleVisibilityDistanceMeters = 5f;
         [Min(0.1f)] public float vehicleFollowingTimeHeadway = 1.5f;
